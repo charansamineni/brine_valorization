@@ -1,25 +1,36 @@
 """
-Build the NMSU bipolar-membrane electrodialysis model
-(``unit_models/Biploar_and_Electrodialysis_1D_nmsu.py``) for the Lugo et al.
-(2026) bench stack.
+Helpers for the NMSU BMED electroneutrality tests.
 
-Geometry and operation are Lugo Table 1. The constitutive parameters
-(transport numbers, membrane diffusivities, empirical BPM resistance and
-limiting current, catalyst water splitting, water transport) are kept at the
-values that ``unit_models/bpmed.py::BPMEDData.set_fixed_operation`` sets, so
-the model is run as it exists in the repository, not refitted to Lugo.
+Builds the NMSU bipolar-membrane electrodialysis model
+(``unit_models/Biploar_and_Electrodialysis_1D_nmsu.py``) for the bench stack
+of Lugo et al. (2026), Table 1 (geometry, flows, 600 A/m2), solves it at a
+given inlet state, and breaks the net charge flux into each channel down by
+transport mechanism.
 
-``patch_bpm_check`` repairs bug A of
-``unit_models/documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md``: the
-initialization routine ``disable_zero_transport_constraints`` fixes the BPM
-Na+/Cl- flux at zero because the BPM diffusivity is zero, although that flux
-does not depend on it. The model equations are unchanged.
+The constitutive parameters (transport numbers, membrane diffusivities,
+empirical BPM resistance and limiting current, catalyst water splitting,
+water transport) are the values that
+``unit_models/bpmed.py::BPMEDData.set_fixed_operation`` sets; the model is not
+refitted to Lugo.
 
-Bug A is now fixed in the model itself (fix F1a), so ``patch_bpm_check`` no
-longer changes anything; it is kept so older scripts still run.
+The net charge flux into channel k is
+
+    q_k = F * sum_j z_j * N_kj        (A per m2 of membrane, per triplet)
+
+where N_kj is the net molar flux of ion j into the channel. An electroneutral
+formulation has q_k = 0 in every channel. See
+``unit_models/documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md``.
+
+Mechanisms:
+  water splitting   H+ into acid, OH- into base (BPM)
+  BPM salt leak     Na+ base->acid, Cl- acid->base (BPM)
+  IEM migration     t_j i / (z_j F) through the AEM and CEM
+  IEM diffusion     diffusion flux through the AEM and CEM
 """
 
-from pyomo.environ import ConcreteModel, value
+from pyomo.environ import ConcreteModel, value, assert_optimal_termination
+import idaes.logger as idaeslog
+from watertap.core.solvers import get_solver
 from idaes.core import FlowsheetBlock
 import idaes.core.util.scaling as iscale
 from watertap.property_models.multicomp_aq_sol_prop_pack import (
@@ -55,6 +66,11 @@ LUGO_GEOMETRY = {
     "channel_height": 7.6e-4,  # m
 }
 CURRENT_DENSITY = 600.0  # A/m2
+
+F = 96485.33212
+# Channel names used by the tests -> NMSU channel names
+CHANNELS = ["salt", "acid", "base"]
+NMSU_NAME = CHANNEL_MAP
 
 
 def fix_parameters(u):
@@ -186,60 +202,89 @@ def scale(m):
     iscale.calculate_scaling_factors(m)
 
 
-def patch_bpm_check(u):
-    """Repair bug A (see the NMSU findings doc) on stack ``u``.
-
-    ``disable_zero_transport_constraints`` (called by ``initialize``) fixes
-    the BPM migration flux of an ion to zero when its BPM *diffusivity* is
-    zero. bpmed.py sets every BPM diffusivity to zero, so the Na+/Cl- BPM
-    flux of the catalyst branch, 0.5 i_lim / (z F), which depends on neither
-    the diffusivity nor the transport number, is switched off. The patched
-    routine runs the original one and then restores that flux: the
-    constraint is reactivated and the variable unfixed, except where the
-    equation itself was skipped (H+, OH-) or really is zero (no catalyst and
-    a zero BPM transport number)."""
-    import types
-
-    original = type(u).disable_zero_transport_constraints
-
-    def patched(self):
-        original(self)
-        for (t, x, p, j), con in self.eq_elec_migration_bpem_flux.items():
-            if j == "H2O":
-                continue
-            if not self.config.has_catalyst and value(
-                self.ion_trans_number_membrane["bpem", j]
-            ) == 0:
-                continue
-            con.activate()
-            self.elec_migration_bpem_flux[t, x, p, j].unfix()
-        # Mass-transfer terms that the original routine fixed at zero only
-        # because the BPM flux was zero
-        for ch in ("acidate", "basate"):
-            eq = getattr(self, f"eq_mass_transfer_term_{ch}")
-            cv = getattr(self, ch)
-            for (t, x, p, j), con in eq.items():
-                if not con.active and (t, x, p, j) in self.eq_elec_migration_bpem_flux:
-                    con.activate()
-                    cv.mass_transfer_term[t, x, p, j].unfix()
-
-    u.disable_zero_transport_constraints = types.MethodType(patched, u)
+def _q(flux):
+    """F * sum z_j * flux_j for a dict of molar fluxes, A/m2."""
+    return F * sum(CHARGE[j] * flux[j] for j in IONS)
 
 
-def charge_flux(u, t=0):
-    """Net charge flux into each channel per membrane area, A/m2, at every x:
-    F * sum_j z_j * mass_transfer_term / (b * beta * N). Zero for an
-    electroneutral model. The NMSU mass_transfer_term is per unit length of
-    the stack (mol/m/s), scaled by cell_width*shadow_factor*cell_triplet_num.
-    """
-    F = 96485.33212
-    area_per_len = value(u.cell_width * u.shadow_factor * u.cell_triplet_num)
-    out = {}
-    for ch in CHANNEL_MAP.values():
-        cv = getattr(u, ch)
-        out[ch] = [
-            F * sum(CHARGE[j] * value(cv.mass_transfer_term[t, x, "Liq", j])
-                    for j in IONS) / area_per_len
-            for x in cv.length_domain
-        ]
+def nmsu_breakdown(u, x, t=0):
+    """Charge flux into each channel of the NMSU stack ``u`` at position
+    ``x``, by mechanism, A/m2. Terms follow eq_mass_transfer_term_* of
+    Biploar_and_Electrodialysis_1D_nmsu.py (the area factor
+    cell_width*shadow_factor*cell_triplet_num divided out)."""
+    p = "Liq"
+
+    def get(var, j):
+        return value(var[t, x, p, j])
+
+    def flux(var, sign=1):
+        return {j: sign * get(var, j) for j in IONS}
+
+    mig_aem = flux(u.elec_migration_mono_aem_flux)
+    mig_cem = flux(u.elec_migration_mono_cem_flux)
+    dif_aem = flux(u.nonelec_mono_aem_flux)
+    dif_cem = flux(u.nonelec_mono_cem_flux)
+    bpm = flux(u.elec_migration_bpem_flux)
+    gen_acid = flux(u.generation_cem_flux)
+    gen_base = flux(u.generation_aem_flux)
+    out = {
+        "salt": {
+            "IEM migration": -(_q(mig_aem) + _q(mig_cem)),
+            "IEM diffusion": -(_q(dif_aem) + _q(dif_cem)),
+        },
+        "acid": {
+            "water splitting": _q(gen_acid),
+            "BPM salt leak": _q(bpm),
+            "IEM migration": _q(mig_aem),
+            "IEM diffusion": _q(dif_aem),
+        },
+        "base": {
+            "water splitting": _q(gen_base),
+            "BPM salt leak": -_q(bpm),
+            "IEM migration": _q(mig_cem),
+            "IEM diffusion": _q(dif_cem),
+        },
+    }
+    for ch, terms in out.items():
+        terms["net"] = sum(terms.values())
     return out
+
+
+def nmsu_net(u, x, t=0):
+    """Net charge flux into each channel from the solved mass-transfer terms
+    (independent check of ``nmsu_breakdown``), A/m2."""
+    area = value(u.cell_width * u.shadow_factor * u.cell_triplet_num)
+    return {
+        ch: F * sum(CHARGE[j] * value(getattr(u, NMSU_NAME[ch]).mass_transfer_term[t, x, "Liq", j])
+                    for j in IONS) / area
+        for ch in CHANNELS
+    }
+
+
+FLOW = {"salt": 1.5e-5, "acid": 1.25e-5, "base": 1.5e-5}  # m3/s, Table 1
+# Mid-batch state of the Lugo et al. (2026) batch, electroneutral inlets
+MID = {
+    "salt": {"Na_+": 3000, "Cl_-": 3000, "H_+": 1e-4, "OH_-": 1e-4},
+    "acid": {"Na_+": 20, "Cl_-": 1020, "H_+": 1000, "OH_-": 1e-8},
+    "base": {"Na_+": 1020, "Cl_-": 20, "H_+": 1e-8, "OH_-": 1000},
+}
+
+
+def _fix_inlet(port, conc, q, mw):
+    for j, c in conc.items():
+        port.flow_mol_phase_comp[0, "Liq", j].fix(c * q)
+    water = 1000 * q - sum(c * mw[j] * q for j, c in conc.items())
+    port.flow_mol_phase_comp[0, "Liq", "H2O"].fix(water / mw["H2O"])
+
+
+def solve_nmsu(conc=MID, finite_elements=5):
+    """NMSU stack (``build_nmsu``) solved at inlet state ``conc``."""
+
+    m = build_nmsu(finite_elements=finite_elements)
+    u = m.fs.stack[0]
+    for ch in CHANNELS:
+        _fix_inlet(getattr(u, f"inlet_{NMSU_NAME[ch]}"), conc[ch], FLOW[ch], MW)
+    scale(m)
+    u.initialize(outlvl=idaeslog.WARNING)
+    assert_optimal_termination(get_solver().solve(m))
+    return m, u

@@ -6,7 +6,7 @@ Every equation below gives the Pyomo constraint name and the line range where it
 
 This model is WaterTAP's bipolar membrane electrodialysis 1D model (authors: Bi, Ladshaw, Hu, Dhanasekaran). It is **not** the Lugo et al. (2026) *J. Membr. Sci.* 742, 125113 model; see Section 17 for the differences.
 
-**Source paper.** The model is described and validated in Dhanasekaran, Senanayake, Lugo, Xu, Walker, Wang & Allu (2025), "Optimal design of power constrained bipolar membrane electrodialysis over a wide brine range", *Chem. Eng. J.* 517, 163497, [doi:10.1016/j.cej.2025.163497](https://doi.org/10.1016/j.cej.2025.163497). It is in the Zotero library. Each equation below has a **Source** note, and Section 18 maps the whole model to the paper. The notes describe the **original** model (before the electroneutrality fixes), which is what the line numbers in this file point to; a frozen copy of it is at `src/brine_valorization/validation/nmsu_original.py`.
+**Source paper.** The model is described and validated in Dhanasekaran, Senanayake, Lugo, Xu, Walker, Wang & Allu (2025), "Optimal design of power constrained bipolar membrane electrodialysis over a wide brine range", *Chem. Eng. J.* 517, 163497, [doi:10.1016/j.cej.2025.163497](https://doi.org/10.1016/j.cej.2025.163497). It is in the Zotero library. Each equation below has a **Source** note, and Section 18 maps the whole model to the paper. The notes describe the **original** model (before the electroneutrality fixes), which is what the line numbers in this file point to; a frozen copy of it is at `src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu_original.py`.
 
 ---
 
@@ -821,7 +821,7 @@ The original model (before the electroneutrality fixes) against Dhanasekaran et 
 | 13 pressure drop | Darcy–Weisbach, Gurreri | Section 2.1, refers to WaterTAP | matches Wright 2018, Eqs. 24–25, 28, 37–38 |
 | — | electroneutrality | not discussed | the paper has no charge-balance check |
 
-**Parameters.** The NMSU validation stack in `validation/nmsu_stack.py` matches Tables 4 and 6 of the paper. That covers the transport numbers and diffusivities of Na⁺ and Cl⁻ in the AEM and CEM, the water transport numbers (4.3, 5.8), water permeabilities, $\sigma = Q = 5$ M, $k_2(0) = 2\times10^{-6}$ s⁻¹, $\varepsilon_r = 30$, $K_{AEL}$ = 50 M, $K_{CEL}$ = 0.01 M (Table 6), $r_{el}$ = 0.01 Ω m², $k_0$, $k_1$. Differences:
+**Parameters.** The NMSU test stack in `unit_models/tests/nmsu_test_stack.py` matches Tables 4 and 6 of the paper. That covers the transport numbers and diffusivities of Na⁺ and Cl⁻ in the AEM and CEM, the water transport numbers (4.3, 5.8), water permeabilities, $\sigma = Q = 5$ M, $k_2(0) = 2\times10^{-6}$ s⁻¹, $\varepsilon_r = 30$, $K_{AEL}$ = 50 M, $K_{CEL}$ = 0.01 M (Table 6), $r_{el}$ = 0.01 Ω m², $k_0$, $k_1$. Differences:
 
 | Parameter | Paper | Code | Note |
 |---|---|---|---|
@@ -831,7 +831,7 @@ The original model (before the electroneutrality fixes) against Dhanasekaran et 
 | stack power limit | 12.1 kW | 121 kW | see (10.1) |
 | triplets, channel height (design study) | 163, 0.5 mm (Table 6) | `bpmed.py`: 50 (free in optimization), 0.38 mm | different flowsheet setup |
 | min diluate inlet velocity | 6 cm s⁻¹ | `bpmed.py`: 5 cm s⁻¹ | — |
-| finite elements | 50 (5 for NMSU) | 10 (`bpmed.py`), 5 (`nmsu_stack.py`) | see (3) |
+| finite elements | 50 (5 for NMSU) | 10 (`bpmed.py`), 5 (`nmsu_test_stack.py`) | see (3) |
 
 ### References
 
