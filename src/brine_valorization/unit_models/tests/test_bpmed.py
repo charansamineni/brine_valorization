@@ -140,7 +140,10 @@ def test_BPMED_direct_pass_through():
     assert degrees_of_freedom(m) == 0
     m.fs.dilute_feed.feed.properties[0].flow_vol_phase["Liq"].unfix()
     m.fs.bpmed.set_optimization_operation()
-    for r in [0.55, 0.6]:
+    # Warm start: optimize at the initialized recovery first. With the BPM salt
+    # leak and BPM osmosis of the NMSU model corrected, jumping straight to
+    # 0.55 from the initialized point does not converge.
+    for r in [value(m.fs.bpmed.nacl_recovery), 0.55, 0.6]:
         m.fs.bpmed.nacl_recovery.fix(r)
         # m.fs.bpmed.activate_product_quality_constraints(target_concentration=0.01)
         print(degrees_of_freedom(m))

@@ -110,7 +110,7 @@ class HydraulicDiameterMethod(Enum):
 @declare_process_block_class("Bipolar_and_Electrodialysis1D")
 class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData):
     """
-    0D Bipolar and Electrodialysis Model
+    1D Bipolar and Electrodialysis Model
     """
 
     # CONFIG are options for the unit model
@@ -700,10 +700,14 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
             doc="The area of the membrane for electrodialysis",
         )
 
-        @self.Constraint(doc="Constraint to calculate the membrane area based on the cell width, length, and number of cell triplets")
+        @self.Constraint(
+            doc="Constraint to calculate the membrane area based on the cell width, length, and number of cell triplets"
+        )
         def membrane_area_constraint(b):
-            return b.bipolar_membrane_area == b.cell_width * b.cell_length * b.cell_triplet_num
-
+            return (
+                b.bipolar_membrane_area
+                == b.cell_width * b.cell_length * b.cell_triplet_num
+            )
 
         # Material and Operational properties
         self.membrane_thickness = Var(
@@ -1046,6 +1050,16 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
             initialize=1,
             units=pyunits.mole * pyunits.meter**-2 * pyunits.second**-1,
             doc="Molar flux_in of a component across the membrane driven by non-electrical forces across the monopolar AEM membrane",
+        )
+        self.potential_diffusion_x = Var(
+            ["cem", "aem"],
+            self.flowsheet().time,
+            self.diluate.length_domain,
+            initialize=0,
+            units=pyunits.volt,
+            doc="Diffusion potential across a monopolar membrane, potential on the "
+            "non-diluate side minus the diluate side. Set by eq_zero_diffusion_current "
+            "so that ion diffusion carries no net current",
         )
 
         if (
@@ -1487,7 +1501,10 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 doc="Calculate total current generated via catalyst action",
             )
             def eq_current_relationship(self, t, x):
-                return self.current_density_x[t, x] == (
+                # The ionic current through the BPM, current_utilization * i
+                # (the same current the IEM migration terms carry), is split
+                # into the salt leak and water splitting.
+                return self.current_utilization * self.current_density_x[t, x] == (
                     self.current_dens_lim_bpem[t, x]
                     + self.flux_splitting[t, x] * Constants.faraday_constant
                 )
@@ -1672,7 +1689,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                             == -0.5 * self.flux_splitting[t, x]
                         )
                     else:
-                        return self.generation_cem_flux[t, x, p, j] == (
+                        return self.generation_cem_flux[t, x, p, j] == 0.5 * (
                             smooth_min(
                                 -(
                                     self.current_density_x[t, x]
@@ -1741,7 +1758,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                         )
 
                     else:
-                        return self.generation_aem_flux[t, x, p, j] == (
+                        return self.generation_aem_flux[t, x, p, j] == 0.5 * (
                             smooth_min(
                                 -(
                                     self.current_density_x[t, x]
@@ -1777,7 +1794,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 return self.elec_migration_mono_cem_flux[t, x, p, j] == (
                     self.water_trans_number_membrane["cem"]
                 ) * (self.current_density_x[t, x] / Constants.faraday_constant)
-            elif j in self.ion_set and j not in ["H_+", "OH_-"]:
+            elif j in self.ion_set:
                 return self.elec_migration_mono_cem_flux[t, x, p, j] == (
                     self.ion_trans_number_membrane["cem", j]
                 ) * (self.current_utilization * self.current_density_x[t, x]) / (
@@ -1852,9 +1869,22 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                             )
                         )
                     else:
-                        return self.elec_migration_bpem_flux[t, x, p, j] == 0.5 * (
-                            self.current_utilization * self.current_dens_lim_bpem[t, x]
-                        ) / (
+                        # Salt leak current current_dens_lim_bpem: half carried by
+                        # salt cations (base -> acid), half by salt anions
+                        # (acid -> base) (Wilhelm et al. 2001, Eq. 7), shared
+                        # equally among the salt ions of each sign.
+                        same_sign = [
+                            k
+                            for k in (
+                                self.cation_set
+                                if j in self.cation_set
+                                else self.anion_set
+                            )
+                            if k not in ("H_+", "OH_-")
+                        ]
+                        return self.elec_migration_bpem_flux[t, x, p, j] == (
+                            0.5 / len(same_sign)
+                        ) * self.current_dens_lim_bpem[t, x] / (
                             self.config.property_package.charge_comp[j]
                             * Constants.faraday_constant
                         )
@@ -1915,23 +1945,14 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
 
             else:
                 if self.config.has_Nernst_diffusion_layer:
-                    return self.nonelec_mono_cem_flux[t, x, p, j] == -(
-                        self.solute_diffusivity_membrane["cem", j]
-                        * self.membrane_thickness["cem"] ** -1
-                        * (
-                            self.conc_mem_surf_mol_x["cem", "cathode_left", t, x, j]
-                            - self.conc_mem_surf_mol_x["cem", "anode_right", t, x, j]
-                        )
-                    )
-
+                    c_out = self.conc_mem_surf_mol_x["cem", "cathode_left", t, x, j]
+                    c_dil = self.conc_mem_surf_mol_x["cem", "anode_right", t, x, j]
                 else:
-                    return self.nonelec_mono_cem_flux[t, x, p, j] == -(
-                        self.solute_diffusivity_membrane["cem", j]
-                        / self.membrane_thickness["cem"]
-                    ) * (
-                        self.basate.properties[t, x].conc_mol_phase_comp[p, j]
-                        - self.diluate.properties[t, x].conc_mol_phase_comp[p, j]
-                    )
+                    c_out = self.basate.properties[t, x].conc_mol_phase_comp[p, j]
+                    c_dil = self.diluate.properties[t, x].conc_mol_phase_comp[p, j]
+                return self.nonelec_mono_cem_flux[t, x, p, j] == self._diffusion_flux(
+                    "cem", t, x, j, c_out, c_dil
+                )
 
         @self.Constraint(
             self.flowsheet().time,
@@ -1977,23 +1998,36 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
 
             else:
                 if self.config.has_Nernst_diffusion_layer:
-                    return self.nonelec_mono_aem_flux[t, x, p, j] == -(
-                        self.solute_diffusivity_membrane["aem", j]
-                        * self.membrane_thickness["aem"] ** -1
-                        * (
-                            self.conc_mem_surf_mol_x["aem", "anode_right", t, x, j]
-                            - self.conc_mem_surf_mol_x["aem", "cathode_left", t, x, j]
-                        )
-                    )
-
+                    c_out = self.conc_mem_surf_mol_x["aem", "anode_right", t, x, j]
+                    c_dil = self.conc_mem_surf_mol_x["aem", "cathode_left", t, x, j]
                 else:
-                    return self.nonelec_mono_aem_flux[t, x, p, j] == -(
-                        self.solute_diffusivity_membrane["aem", j]
-                        / self.membrane_thickness["aem"]
-                    ) * (
-                        self.acidate.properties[t, x].conc_mol_phase_comp[p, j]
-                        - self.diluate.properties[t, x].conc_mol_phase_comp[p, j]
-                    )
+                    c_out = self.acidate.properties[t, x].conc_mol_phase_comp[p, j]
+                    c_dil = self.diluate.properties[t, x].conc_mol_phase_comp[p, j]
+                return self.nonelec_mono_aem_flux[t, x, p, j] == self._diffusion_flux(
+                    "aem", t, x, j, c_out, c_dil
+                )
+
+        @self.Constraint(
+            ["cem", "aem"],
+            self.flowsheet().time,
+            self.diluate.length_domain,
+            doc="Ion diffusion through a monopolar membrane carries no net current "
+            "(sets the diffusion potential)",
+        )
+        def eq_zero_diffusion_current(self, mem, t, x):
+            flux = (
+                self.nonelec_mono_cem_flux
+                if mem == "cem"
+                else self.nonelec_mono_aem_flux
+            )
+            return (
+                sum(
+                    self.config.property_package.charge_comp[j] * flux[t, x, p, j]
+                    for p in self.config.property_package.phase_list
+                    for j in self.ion_set
+                )
+                == 0
+            )
 
         @self.Constraint(
             self.flowsheet().time,
@@ -2009,8 +2043,8 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 ] == self.water_density / self.config.property_package.mw_comp[j] * (
                     self.water_permeability_membrane["bpem"]
                 ) * (
-                    self.basate.properties[t, x].pressure_osm_phase[p]
-                    - self.acidate.properties[t, x].pressure_osm_phase[p]
+                    self.acidate.properties[t, x].pressure_osm_phase[p]
+                    - self.basate.properties[t, x].pressure_osm_phase[p]
                 )
 
             else:
@@ -2036,7 +2070,6 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 )
                 * (self.cell_width * self.shadow_factor)
                 * self.cell_triplet_num
-                / self.electrical_stage_num
             )
 
         # Add constraints for mass transfer terms (base channel of the bipolar membrane)
@@ -2081,6 +2114,47 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 )
                 * (self.cell_width * self.shadow_factor)
                 * self.cell_triplet_num
+            )
+
+        # Electroneutrality diagnostics (not part of the model equations)
+        def _channel(k):
+            return {
+                "diluate": self.diluate,
+                "basate": self.basate,
+                "acidate": self.acidate,
+            }[k]
+
+        @self.Expression(
+            self.flowsheet().time,
+            self.diluate.length_domain,
+            ["diluate", "basate", "acidate"],
+            doc="Net ionic current density entering a channel, F * sum_j z_j N_j, per "
+            "unit membrane area. Zero when the membrane fluxes preserve electroneutrality",
+        )
+        def charge_flux_into_channel(self, t, x, k):
+            return (
+                Constants.faraday_constant
+                * sum(
+                    self.config.property_package.charge_comp[j]
+                    * _channel(k).mass_transfer_term[t, x, p, j]
+                    for p in self.config.property_package.phase_list
+                    for j in self.ion_set
+                )
+                / (self.cell_width * self.shadow_factor * self.cell_triplet_num)
+            )
+
+        @self.Expression(
+            self.flowsheet().time,
+            self.diluate.length_domain,
+            ["diluate", "basate", "acidate"],
+            doc="Net charge concentration of a channel, sum_j z_j c_j",
+        )
+        def charge_concentration(self, t, x, k):
+            return sum(
+                self.config.property_package.charge_comp[j]
+                * _channel(k).properties[t, x].conc_mol_phase_comp[p, j]
+                for p in self.config.property_package.phase_list
+                for j in self.ion_set
             )
 
         @self.Constraint(
@@ -2981,71 +3055,154 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 self.pressure_drop_total[t] / self.cell_length == self.pressure_drop[t]
             )
 
+    def _diffusion_flux(self, mem, t, x, j, c_out, c_dil):
+        """Diffusion flux of solute ``j`` through monopolar membrane ``mem``,
+        diluate -> other side (mol m-2 s-1).
+
+        Linearized Nernst-Planck with arithmetic-mean concentrations (as in
+        Wilhelm et al. 2001, J. Membr. Sci. 182, 13, Eqs. 15-16):
+
+            J_j = -(D_j / l) * [ (c_out - c_dil)
+                                 + z_j * (c_out + c_dil) / 2 * F / (R T) * dphi ]
+
+        dphi = potential_diffusion_x[mem] is set by eq_zero_diffusion_current
+        (sum_j z_j J_j = 0), so diffusion moves ions in electroneutral
+        combinations. Migration is handled separately by the transport numbers.
+        """
+        gradient = c_out - c_dil
+        if j in self.ion_set:
+            gradient += (
+                self.config.property_package.charge_comp[j]
+                * 0.5
+                * (c_out + c_dil)
+                * Constants.faraday_constant
+                / (Constants.gas_constant * self.diluate.properties[t, x].temperature)
+                * self.potential_diffusion_x[mem, t, x]
+            )
+        return (
+            -self.solute_diffusivity_membrane[mem, j]
+            / self.membrane_thickness[mem]
+            * gradient
+        )
+
     def disable_zero_transport_constraints(self):
-        # Deactivate and fix to zero any transport fluxes that are zero due to zero diffusivity or zero ion transference number in the membrane
+        """Deactivate and fix to zero any transport flux that is zero because
+        its diffusivity or transport number is zero.
+
+        Called at the start of ``initialize_build``. Constraints switched off
+        by an earlier call are restored first, so a parameter changed from
+        zero to non-zero between initializations takes effect again.
+        """
+        for con, var in getattr(self, "_zero_transport_disabled", []):
+            con.activate()
+            var.unfix()
+        self._zero_transport_disabled = []
+
+        def _disable(con, var):
+            con.deactivate()
+            var.fix(0)
+            self._zero_transport_disabled.append((con, var))
+
+        def _zero(var):
+            # a flux is structurally zero only if it is fixed at zero
+            return var.fixed and value(var) == 0
+
         for t, x, p, j in self.eq_elec_migration_mono_aem_flux:
             if ("aem", j) in self.ion_trans_number_membrane and value(
                 self.ion_trans_number_membrane["aem", j]
             ) == 0:
-                self.eq_elec_migration_mono_aem_flux[t, x, p, j].deactivate()
-                self.elec_migration_mono_aem_flux[t, x, p, j].fix(0)
+                _disable(
+                    self.eq_elec_migration_mono_aem_flux[t, x, p, j],
+                    self.elec_migration_mono_aem_flux[t, x, p, j],
+                )
 
         for t, x, p, j in self.eq_elec_migration_mono_cem_flux:
             if ("cem", j) in self.ion_trans_number_membrane and value(
                 self.ion_trans_number_membrane["cem", j]
             ) == 0:
-                self.eq_elec_migration_mono_cem_flux[t, x, p, j].deactivate()
-                self.elec_migration_mono_cem_flux[t, x, p, j].fix(0)
+                _disable(
+                    self.eq_elec_migration_mono_cem_flux[t, x, p, j],
+                    self.elec_migration_mono_cem_flux[t, x, p, j],
+                )
 
-        for t, x, p, j in self.nonelec_mono_aem_flux:
+        for t, x, p, j in self.eq_nonelec_mono_aem_flux:
             if ("aem", j) in self.solute_diffusivity_membrane and value(
                 self.solute_diffusivity_membrane["aem", j]
             ) == 0:
-                self.eq_nonelec_mono_aem_flux[t, x, p, j].deactivate()
-                self.nonelec_mono_aem_flux[t, x, p, j].fix(0)
+                _disable(
+                    self.eq_nonelec_mono_aem_flux[t, x, p, j],
+                    self.nonelec_mono_aem_flux[t, x, p, j],
+                )
 
         for t, x, p, j in self.eq_nonelec_mono_cem_flux:
             if ("cem", j) in self.solute_diffusivity_membrane and value(
                 self.solute_diffusivity_membrane["cem", j]
             ) == 0:
-                self.eq_nonelec_mono_cem_flux[t, x, p, j].deactivate()
-                self.nonelec_mono_cem_flux[t, x, p, j].fix(0)
+                _disable(
+                    self.eq_nonelec_mono_cem_flux[t, x, p, j],
+                    self.nonelec_mono_cem_flux[t, x, p, j],
+                )
 
-        for t, x, p, j in self.eq_elec_migration_bpem_flux:
-            if ("bpem", j) in self.solute_diffusivity_membrane and value(
-                self.solute_diffusivity_membrane["bpem", j]
-            ) == 0:
-                self.eq_elec_migration_bpem_flux[t, x, p, j].deactivate()
-                self.elec_migration_bpem_flux[t, x, p, j].fix(0)
+        # With no ion diffusing through a membrane, the zero-diffusion-current
+        # condition is 0 = 0 and the diffusion potential is undetermined.
+        for mem, t, x in self.eq_zero_diffusion_current:
+            if all(
+                value(self.solute_diffusivity_membrane[mem, j]) == 0
+                for j in self.ion_set
+            ):
+                _disable(
+                    self.eq_zero_diffusion_current[mem, t, x],
+                    self.potential_diffusion_x[mem, t, x],
+                )
+
+        # BPM salt migration. With a catalyst, the salt flux is a share of
+        # current_dens_lim_bpem and uses neither the BPM diffusivity nor the
+        # BPM transport number, so it is never switched off here (it must
+        # stay active, since eq_current_relationship gives it that current).
+        if not self.config.has_catalyst:
+            for t, x, p, j in self.eq_elec_migration_bpem_flux:
+                if ("bpem", j) in self.ion_trans_number_membrane and value(
+                    self.ion_trans_number_membrane["bpem", j]
+                ) == 0:
+                    _disable(
+                        self.eq_elec_migration_bpem_flux[t, x, p, j],
+                        self.elec_migration_bpem_flux[t, x, p, j],
+                    )
 
         for t, x, p, j in self.eq_mass_transfer_term_basate:
-            gd = value(self.generation_aem_flux[t, x, p, j]) == 0
-            ef = value(self.elec_migration_bpem_flux[t, x, p, j]) == 0
-            nef = value(self.nonelec_bpem_flux[t, x, p, j]) == 0
-            emn = value(self.elec_migration_mono_cem_flux[t, x, p, j]) == 0
-            nmf = value(self.nonelec_mono_cem_flux[t, x, p, j]) == 0
+            gd = _zero(self.generation_aem_flux[t, x, p, j])
+            ef = _zero(self.elec_migration_bpem_flux[t, x, p, j])
+            nef = _zero(self.nonelec_bpem_flux[t, x, p, j])
+            emn = _zero(self.elec_migration_mono_cem_flux[t, x, p, j])
+            nmf = _zero(self.nonelec_mono_cem_flux[t, x, p, j])
             if emn and nef and ef and gd and nmf:
-                self.eq_mass_transfer_term_basate[t, x, p, j].deactivate()
-                self.basate.mass_transfer_term[t, x, p, j].fix(0)
+                _disable(
+                    self.eq_mass_transfer_term_basate[t, x, p, j],
+                    self.basate.mass_transfer_term[t, x, p, j],
+                )
 
         for t, x, p, j in self.eq_mass_transfer_term_acidate:
-            gd = value(self.generation_cem_flux[t, x, p, j]) == 0
-            ef = value(self.elec_migration_bpem_flux[t, x, p, j]) == 0
-            nef = value(self.nonelec_bpem_flux[t, x, p, j]) == 0
-            emn = value(self.elec_migration_mono_aem_flux[t, x, p, j]) == 0
-            nmf = value(self.nonelec_mono_aem_flux[t, x, p, j]) == 0
+            gd = _zero(self.generation_cem_flux[t, x, p, j])
+            ef = _zero(self.elec_migration_bpem_flux[t, x, p, j])
+            nef = _zero(self.nonelec_bpem_flux[t, x, p, j])
+            emn = _zero(self.elec_migration_mono_aem_flux[t, x, p, j])
+            nmf = _zero(self.nonelec_mono_aem_flux[t, x, p, j])
             if emn and nef and ef and gd and nmf:
-                self.eq_mass_transfer_term_acidate[t, x, p, j].deactivate()
-                self.acidate.mass_transfer_term[t, x, p, j].fix(0)
+                _disable(
+                    self.eq_mass_transfer_term_acidate[t, x, p, j],
+                    self.acidate.mass_transfer_term[t, x, p, j],
+                )
 
         for t, x, p, j in self.eq_mass_transfer_term_diluate:
-            gd = value(self.elec_migration_mono_aem_flux[t, x, p, j]) == 0
-            ef = value(self.elec_migration_mono_cem_flux[t, x, p, j]) == 0
-            nef = value(self.nonelec_mono_aem_flux[t, x, p, j]) == 0
-            emn = value(self.nonelec_mono_cem_flux[t, x, p, j]) == 0
+            gd = _zero(self.elec_migration_mono_aem_flux[t, x, p, j])
+            ef = _zero(self.elec_migration_mono_cem_flux[t, x, p, j])
+            nef = _zero(self.nonelec_mono_aem_flux[t, x, p, j])
+            emn = _zero(self.nonelec_mono_cem_flux[t, x, p, j])
             if emn and nef and ef and gd:
-                self.eq_mass_transfer_term_diluate[t, x, p, j].deactivate()
-                self.diluate.mass_transfer_term[t, x, p, j].fix(0)
+                _disable(
+                    self.eq_mass_transfer_term_diluate[t, x, p, j],
+                    self.diluate.mass_transfer_term[t, x, p, j],
+                )
 
     # initialize method
     def initialize_build(
@@ -3081,9 +3238,10 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
         opt = get_solver(solver, optarg)
         # Set the intial conditions over the 1D length from the state vars -dilate
         for set in self.diluate.properties:
-            if (
-                "flow_mol_phase_comp" or "flow_mass_phase_comp"
-            ) not in self.diluate.properties[set].define_state_vars():
+            if not any(
+                v in self.diluate.properties[set].define_state_vars()
+                for v in ("flow_mol_phase_comp", "flow_mass_phase_comp")
+            ):
                 raise ConfigurationError(
                     "Electrodialysis1D unit model requires "
                     "either a 'flow_mol_phase_comp' or 'flow_mass_phase_comp' "
@@ -3162,9 +3320,10 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
 
         # Set the intial conditions over the 1D length from the state vars - basate
         for set in self.basate.properties:
-            if (
-                "flow_mol_phase_comp" or "flow_mass_phase_comp"
-            ) not in self.basate.properties[set].define_state_vars():
+            if not any(
+                v in self.basate.properties[set].define_state_vars()
+                for v in ("flow_mol_phase_comp", "flow_mass_phase_comp")
+            ):
                 raise ConfigurationError(
                     "Electrodialysis1D unit model requires "
                     "either a 'flow_mol_phase_comp' or 'flow_mass_phase_comp' "
@@ -3201,52 +3360,51 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                                 ]
                             )
 
-            # Set the intial conditions over the 1D length from the state vars - acidate
+        # Set the intial conditions over the 1D length from the state vars - acidate
 
-            for set in self.acidate.properties:
-                if (
-                    "flow_mol_phase_comp" or "flow_mass_phase_comp"
-                ) not in self.acidate.properties[set].define_state_vars():
-                    raise ConfigurationError(
-                        "Electrodialysis1D unit model requires "
-                        "either a 'flow_mol_phase_comp' or 'flow_mass_phase_comp' "
-                        "state variable basis to apply the 'propogate_initial_state' method"
+        for set in self.acidate.properties:
+            if not any(
+                v in self.acidate.properties[set].define_state_vars()
+                for v in ("flow_mol_phase_comp", "flow_mass_phase_comp")
+            ):
+                raise ConfigurationError(
+                    "Electrodialysis1D unit model requires "
+                    "either a 'flow_mol_phase_comp' or 'flow_mass_phase_comp' "
+                    "state variable basis to apply the 'propogate_initial_state' method"
+                )
+            if "temperature" in self.acidate.properties[set].define_state_vars():
+                self.acidate.properties[set].temperature = value(
+                    self.acidate.properties[(0.0, 0.0)].temperature
+                )
+            if "pressure" in self.acidate.properties[set].define_state_vars():
+                self.acidate.properties[set].pressure = value(
+                    self.acidate.properties[(0.0, 0.0)].pressure
+                )
+            if (
+                "flow_mol_phase_comp"
+                in self.acidate.properties[set].define_state_vars()
+            ):
+                for ind in self.acidate.properties[set].flow_mol_phase_comp:
+                    self.acidate.properties[set].flow_mol_phase_comp[ind] = value(
+                        self.acidate.properties[(0.0, 0.0)].flow_mol_phase_comp[ind]
                     )
-                if "temperature" in self.acidate.properties[set].define_state_vars():
-                    self.acidate.properties[set].temperature = value(
-                        self.acidate.properties[(0.0, 0.0)].temperature
+            if (
+                "flow_mass_phase_comp"
+                in self.acidate.properties[set].define_state_vars()
+            ):
+                for ind in self.acidate.properties[set].flow_mass_phase_comp:
+                    self.acidate.properties[set].flow_mass_phase_comp[ind] = value(
+                        self.acidate.properties[(0.0, 0.0)].flow_mass_phase_comp[ind]
                     )
-                if "pressure" in self.acidate.properties[set].define_state_vars():
-                    self.acidate.properties[set].pressure = value(
-                        self.acidate.properties[(0.0, 0.0)].pressure
-                    )
-                if (
-                    "flow_mol_phase_comp"
-                    in self.acidate.properties[set].define_state_vars()
-                ):
-                    for ind in self.acidate.properties[set].flow_mol_phase_comp:
-                        self.acidate.properties[set].flow_mol_phase_comp[ind] = value(
-                            self.acidate.properties[(0.0, 0.0)].flow_mol_phase_comp[ind]
-                        )
-                if (
-                    "flow_mass_phase_comp"
-                    in self.acidate.properties[set].define_state_vars()
-                ):
-                    for ind in self.acidate.properties[set].flow_mass_phase_comp:
-                        self.acidate.properties[set].flow_mass_phase_comp[ind] = value(
-                            self.acidate.properties[(0.0, 0.0)].flow_mass_phase_comp[
-                                ind
-                            ]
-                        )
-                if hasattr(self, "conc_mem_surf_mol_x"):
-                    for mem in self.membrane_set:
-                        for side in self.electrode_side:
-                            for j in self.ion_set:
-                                self.conc_mem_surf_mol_x[mem, side, set, j].set_value(
-                                    self.acidate.properties[set].conc_mol_phase_comp[
-                                        "Liq", j
-                                    ]
-                                )
+            if hasattr(self, "conc_mem_surf_mol_x"):
+                for mem in self.membrane_set:
+                    for side in self.electrode_side:
+                        for j in self.ion_set:
+                            self.conc_mem_surf_mol_x[mem, side, set, j].set_value(
+                                self.acidate.properties[set].conc_mol_phase_comp[
+                                    "Liq", j
+                                ]
+                            )
 
         # ---------------------------------------------------------------------
 
@@ -3640,7 +3798,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
             )
 
         for ind in self.generation_cem_flux:
-            if ind[3] == "H_+" or "H2O":
+            if ind[3] in ("H_+", "H2O"):
                 if self.config.has_catalyst == True:
                     sf = iscale.get_scaling_factor(self.flux_splitting)
                 else:
@@ -3655,7 +3813,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                     self.eq_generation_cem_flux[ind], sf
                 )
         for ind in self.generation_aem_flux:
-            if ind[3] == "OH_-" or "H2O":
+            if ind[3] in ("OH_-", "H2O"):
                 if self.config.has_catalyst == True:
                     sf = iscale.get_scaling_factor(self.flux_splitting)
                 else:
@@ -3919,6 +4077,14 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                         * 298.15**-1
                     )
                     iscale.set_scaling_factor(self.potential_nonohm_membrane_x[ind], sf)
+        if iscale.get_scaling_factor(self.potential_diffusion_x) is None:
+            for ind in self.potential_diffusion_x:
+                sf = (
+                    value(Constants.faraday_constant)
+                    * value(Constants.gas_constant) ** -1
+                    * 298.15**-1
+                )
+                iscale.set_scaling_factor(self.potential_diffusion_x[ind], sf)
         if hasattr(self, "potential_nonohm_dl_x"):
             if iscale.get_scaling_factor(self.potential_nonohm_dl_x) is None:
                 for ind in self.potential_nonohm_dl_x:
@@ -4181,6 +4347,19 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 c, iscale.get_scaling_factor(self.nonelec_bpem_flux[ind])
             )
 
+        for (mem, t, x), c in self.eq_zero_diffusion_current.items():
+            flux = (
+                self.nonelec_mono_cem_flux
+                if mem == "cem"
+                else self.nonelec_mono_aem_flux
+            )
+            sf = min(
+                iscale.get_scaling_factor(flux[t, x, p, j], default=1)
+                for p in self.config.property_package.phase_list
+                for j in self.ion_set
+            )
+            iscale.constraint_scaling_transform(c, sf)
+
         for ind, c in self.eq_mass_transfer_term_diluate.items():
             iscale.constraint_scaling_transform(
                 c,
@@ -4281,9 +4460,9 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
     def _get_performance_contents(self, time_point=0):
         return {
             "vars": {
-                "Total electrical power consumption(Watt)": self.power_electrical[
+                "Total electrical power consumption(Watt)": self.get_power_electrical(
                     time_point
-                ],
+                ),
                 "Specific electrical power consumption (kW*h/m**3)": self.specific_power_electrical[
                     time_point
                 ],
