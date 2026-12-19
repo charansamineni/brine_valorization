@@ -17,7 +17,7 @@ Line numbers refer to the file as of this date (commit `0633d95`); constraint na
 - `claude_docs/BMED_electroneutrality_chat.pdf`: first diagnosis (causes A–E);
 - `validation/electroneutrality.md`: the same analysis on the Lugo et al. (2026) bench stack, comparing against the Lugo-based model.
 
-> **Note on this branch (`chris_NMSU_electroneutrality_fix`).** This branch carries only the NMSU model, its tests, the simple flowsheet that compares the original and fixed models (`electroneutrality_validation/simple_bmed.py`), and this documentation. The `validation/` folder is not on this branch: its electroneutrality test and helpers are now `electroneutrality_validation/test_nmsu_electroneutrality.py` and `electroneutrality_validation/nmsu_test_stack.py`, and the frozen pre-fix model is `unit_models/Biploar_and_Electrodialysis_1D_nmsu_original.py`. Other files this note mentions (`claude_docs/`, `CLAUDE.md`, `validation/electroneutrality.md`, `validation/README.md`, `validation/nmsu_batch.py`, `validation/plot_validation.py`, `validation/nmsu_comparison/`, `lugo_bmed_updated.py`) are on the `updated_bmed` branch only.
+> **Note on this branch (`chris_NMSU_electroneutrality_fix`).** This branch carries only the NMSU model, its tests, the simple flowsheet that compares the original and fixed models (`electroneutrality_validation/simple_bmed.py`), and this documentation. The `validation/` folder is not on this branch: its electroneutrality test and helpers are now `electroneutrality_validation/test_nmsu_electroneutrality.py` and `electroneutrality_validation/nmsu_test_stack.py`, The original model keeps its `main` name and content, `unit_models/Biploar_and_Electrodialysis_1D_nmsu.py`, and the fixed model is `unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py`; `bpmed.py` still uses the original. Other files this note mentions (`claude_docs/`, `CLAUDE.md`, `validation/electroneutrality.md`, `validation/README.md`, `validation/nmsu_batch.py`, `validation/plot_validation.py`, `validation/nmsu_comparison/`, `lugo_bmed_updated.py`) are on the `updated_bmed` branch only.
 
 `claude_docs/bmed_model_reference.pdf` was not used as a source (see `CLAUDE.md`). Every citation below was checked against the paper's full text in the Zotero library, except where marked **[not verified]**.
 
@@ -25,7 +25,7 @@ Line numbers refer to the file as of this date (commit `0633d95`); constraint na
 
 ## 0. Changes made
 
-All edits are in [`Biploar_and_Electrodialysis_1D_nmsu.py`](../Biploar_and_Electrodialysis_1D_nmsu.py); `bpmed.py` is unchanged. Search by constraint or method name (line numbers below in Sections 1–8 refer to the old file).
+All edits are in [`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py`](../bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py), a copy of [`Biploar_and_Electrodialysis_1D_nmsu.py`](../Biploar_and_Electrodialysis_1D_nmsu.py) with the fixes; the original file and `bpmed.py` are unchanged. Search by constraint or method name (line numbers below in Sections 1–8 refer to the original file).
 
 ### 0.1 Electroneutrality (the minimal set)
 
@@ -68,7 +68,7 @@ The benchmark is fixed: no channel gains net charge, and outlets are neutral to 
 
 Effect on results: at the optimized point LCOP falls slightly (HCl 0.568 → 0.562, NaOH 0.518 → 0.513 USD/kg). At the square point the current at 150 V rises from 87 to 118 A/m² at the outlet, since the BPM now passes the salt-leak current that was dropped before.
 
-In `flowsheets/bpmed.py::initialize`, the second solve (optimization at fixed `nacl_recovery`) now stops at the iteration limit; the final solve still ends optimal. The same cause made `unit_models/tests/test_bpmed.py::test_BPMED_direct_pass_through` fail: jumping from the initialized point (recovery 0.50) straight to an optimization at 0.55 does not converge with both A and G fixed (reverting either one alone makes it converge). Solving first at the initialized recovery fixes it; the test now does that (warm start, then 0.55, 0.6). `initialize` in the flowsheet is not changed.
+With the fixed model used in `bpmed.py`: in `flowsheets/bpmed.py::initialize`, the second solve (optimization at fixed `nacl_recovery`) now stops at the iteration limit; the final solve still ends optimal. The same cause made `unit_models/tests/test_bpmed.py::test_BPMED_direct_pass_through` fail: jumping from the initialized point (recovery 0.50) straight to an optimization at 0.55 does not converge with both A and G fixed (reverting either one alone makes it converge). Solving first at the initialized recovery fixes it (warm start, then 0.55, 0.6). On this branch `bpmed.py` and `test_bpmed.py` still use the original model and are unchanged from `main`, so this warm start is needed only once `bpmed.py` is switched to the fixed model.
 
 ### 0.4 Tests
 

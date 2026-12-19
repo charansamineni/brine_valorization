@@ -2,7 +2,8 @@
 Helpers for the NMSU BMED electroneutrality tests.
 
 Builds the NMSU bipolar-membrane electrodialysis model
-(``unit_models/Biploar_and_Electrodialysis_1D_nmsu.py``) for the bench stack
+(``unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py``, the model with the
+electroneutrality fixes) for the bench stack
 of Lugo et al. (2026), Table 1 (geometry, flows, 600 A/m2), solves it at a
 given inlet state, and breaks the net charge flux into each channel down by
 transport mechanism.
@@ -39,7 +40,7 @@ from watertap.property_models.multicomp_aq_sol_prop_pack import (
     DensityCalculation,
 )
 
-from brine_valorization.unit_models.Biploar_and_Electrodialysis_1D_nmsu import (
+from brine_valorization.unit_models.bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix import (
     Bipolar_and_Electrodialysis1D,
     ElectricalOperationMode,
     LimitingCurrentDensitybpemMethod,
@@ -210,7 +211,7 @@ def _q(flux):
 def nmsu_breakdown(u, x, t=0):
     """Charge flux into each channel of the NMSU stack ``u`` at position
     ``x``, by mechanism, A/m2. Terms follow eq_mass_transfer_term_* of
-    Biploar_and_Electrodialysis_1D_nmsu.py (the area factor
+    bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py (the area factor
     cell_width*shadow_factor*cell_triplet_num divided out)."""
     p = "Liq"
 

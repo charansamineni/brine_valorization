@@ -6,7 +6,7 @@ Every equation below gives the Pyomo constraint name and the line range where it
 
 This model is WaterTAP's bipolar membrane electrodialysis 1D model (authors: Bi, Ladshaw, Hu, Dhanasekaran). It is **not** the Lugo et al. (2026) *J. Membr. Sci.* 742, 125113 model; see Section 17 for the differences.
 
-**Source paper.** The model is described and validated in Dhanasekaran, Senanayake, Lugo, Xu, Walker, Wang & Allu (2025), "Optimal design of power constrained bipolar membrane electrodialysis over a wide brine range", *Chem. Eng. J.* 517, 163497, [doi:10.1016/j.cej.2025.163497](https://doi.org/10.1016/j.cej.2025.163497). It is in the Zotero library. Each equation below has a **Source** note, and Section 18 maps the whole model to the paper. The notes describe the **original** model (before the electroneutrality fixes), which is what the line numbers in this file point to; a frozen copy of it is at `src/brine_valorization/unit_models/Biploar_and_Electrodialysis_1D_nmsu_original.py`.
+**Source paper.** The model is described and validated in Dhanasekaran, Senanayake, Lugo, Xu, Walker, Wang & Allu (2025), "Optimal design of power constrained bipolar membrane electrodialysis over a wide brine range", *Chem. Eng. J.* 517, 163497, [doi:10.1016/j.cej.2025.163497](https://doi.org/10.1016/j.cej.2025.163497). It is in the Zotero library. Each equation below has a **Source** note, and Section 18 maps the whole model to the paper. The notes describe the **original** model (before the electroneutrality fixes), which is what the line numbers in this file point to; that file is unchanged from `main`. The model with the fixes is [`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py`](../bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py).
 
 ---
 

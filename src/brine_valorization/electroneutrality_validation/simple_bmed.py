@@ -23,9 +23,10 @@ Run either NMSU model, before or after the electroneutrality fixes:
 
     python simple_bmed.py --model {original,fixed}
 
-``original`` is the frozen pre-fix copy
-``unit_models/Biploar_and_Electrodialysis_1D_nmsu_original.py``; ``fixed`` is ``unit_models/Biploar_and_Electrodialysis_1D_nmsu.py``. Run each
-model in its own process. The measurements are written to
+``original`` is ``unit_models/Biploar_and_Electrodialysis_1D_nmsu.py`` (the
+model as on main); ``fixed`` is
+``unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py``.
+Run each model in its own process. The measurements are written to
 ``electroneutrality_validation/results/simple_bmed_<model>.json``.
 """
 
@@ -106,11 +107,11 @@ TRANSPORT = {
 def _model_module(model):
     if model == "original":
         from brine_valorization.unit_models import (
-            Biploar_and_Electrodialysis_1D_nmsu_original as mod,
+            Biploar_and_Electrodialysis_1D_nmsu as mod,  # original, as on main
         )
     elif model == "fixed":
         from brine_valorization.unit_models import (
-            Biploar_and_Electrodialysis_1D_nmsu as mod,
+            bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix as mod,
         )
     else:
         raise ValueError(f"model must be 'original' or 'fixed', not {model!r}")
