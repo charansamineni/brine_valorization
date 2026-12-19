@@ -2,8 +2,8 @@
 Helpers for the NMSU BMED electroneutrality tests.
 
 Builds the NMSU bipolar-membrane electrodialysis model
-(``unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py``, the model with the
-electroneutrality fixes) with the stack design of
+(``unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py``, the model with
+electroneutrality fixes F1a and F2b) with the stack design of
 ``unit_models/bpmed.py::BPMEDData.set_fixed_operation`` (50 triplets, 1 m x 1 m
 cells, 0.38 mm channels), the same stack as ``simple_bmed.py``, run at constant
 current. It solves the stack at a given inlet state and breaks the net charge

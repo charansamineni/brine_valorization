@@ -1,6 +1,6 @@
 # Findings: `Biploar_and_Electrodialysis_1D_nmsu.py` (bugs, electroneutrality, physics)
 
-**Status (2026-12-07): fixes F1a, F2b, F3, F4, F5, F6 and the small bugs C, G–N are implemented; see [Changes made](#0-changes-made). Sections 1–8 are the original review and describe the model *before* the changes.** This note reviews the NMSU bipolar-membrane electrodialysis unit model, [`unit_models/Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) (class `Bipolar_and_Electrodialysis1D`, 4,306 lines). It covers:
+**Status (2026-12-19): only fixes F1a and F2b are implemented, in a separate model file; see [Changes made](#0-changes-made). Sections 1–8 are the original review and describe the model *before* the changes.** This note reviews the NMSU bipolar-membrane electrodialysis unit model, [`unit_models/Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) (class `Bipolar_and_Electrodialysis1D`, 4,306 lines). It covers:
 
 1. a benchmark flowsheet that shows the electroneutrality problem (Section 1);
 2. the bugs flagged in earlier documents, each checked against the code (Section 2);
@@ -25,54 +25,34 @@ Line numbers refer to the file as of this date (commit `0633d95`); constraint na
 
 ## 0. Changes made
 
-All edits are in [`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py), a copy of [`Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) with the fixes; the original file and `bpmed.py` are unchanged. Search by constraint or method name (line numbers below in Sections 1–8 refer to the original file).
-
-### 0.1 Electroneutrality (the minimal set)
+[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py) is a copy of [`Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) with **only the two fixes that remove the electroneutrality error**, F1a and F2b, so that its diff against the original shows exactly what caused the error. Each edit is marked in the code with a comment starting `Electroneutrality fix F1a` or `Electroneutrality fix F2b`. The original file and `bpmed.py` are unchanged. Line numbers in Sections 1–8 refer to the original file.
 
 | Fix | Bug | What changed |
 |---|---|---|
 | F1a | A | `disable_zero_transport_constraints` no longer zeroes the BPM Na⁺/Cl⁻ flux on a zero BPM diffusivity. With a catalyst the BPM migration loop is skipped (that flux uses neither $D$ nor $t$); without one it tests `ion_trans_number_membrane["bpem", j] == 0` |
 | F2b | B | New variable `potential_diffusion_x[mem, t, x]` (mem = `cem`, `aem`; volts, non-diluate side minus diluate side) and constraint `eq_zero_diffusion_current`: $\sum_j z_j J^{diff}_{m,j} = 0$. Ion diffusion is now $J^{diff}_{m,j} = -(D_{m,j}/\ell_m)\,[\Delta c_j + z_jar c_j (F/RT)\Delta\phi^d_m]$, in the new helper `_diffusion_flux`, used by both the bulk and the Nernst-diffusion-layer branches of `eq_nonelec_mono_cem_flux` / `eq_nonelec_mono_aem_flux`. Water osmosis is unchanged. When every ion diffusivity of a membrane is 0, the constraint is deactivated and $\Delta\phi^d_m$ fixed at 0. Scaling: $F/(R\cdot 298.15)$ for the potential; the smallest scaling factor of that membrane's ion diffusion fluxes for the constraint |
-| F3 | D | `eq_current_relationship` is now $\eta\, i = i^{bpm}_{lim} + F J_{split}$, and $\eta$ is removed from the catalyst-branch BPM salt flux. $\eta i$ is the ionic current through every membrane |
-| F4 | E | `/ self.electrical_stage_num` removed from `eq_mass_transfer_term_diluate`. **Interpretation used:** $N_{es}$ electrically parallel groups of $N/N_{es}$ triplets, all $N$ triplets carrying flow (the reading of the voltage, current and power equations). If $N_{es}$ is meant as hydraulic stages in series, the voltage and power equations need changing instead |
-| F5 | F | CEM migration now includes H⁺/OH⁻ (`elif j in self.ion_set:`), as the AEM does |
-| F6 | — | New expressions `charge_flux_into_channel[t, x, k]` $= F\sum_j z_j \dot m_{k,j}/(weta N)$ (A/m², zero when neutral) and `charge_concentration[t, x, k]` $= \sum_j z_j c_j$, for k = `diluate`, `basate`, `acidate` |
 
-### 0.2 Smaller bugs
+The scaling routine gets factors for the new variable and constraint.
 
-| Bug | What changed |
-|---|---|
-| C | Catalyst-branch BPM salt flux: the salt-leak current $i^{bpm}_{lim}$ is split half to salt cations and half to salt anions (Wilhelm et al. 2001, Eq. 7), shared equally among the salt ions of each sign (H⁺/OH⁻ excluded). Same as before for NaCl; the BPM now carries exactly $i^{bpm}_{lim}$ of salt current with more salt ions |
-| G | `eq_nonelec_bpem_flux` uses $(\pi_A - \pi_B)$: water moves toward the higher osmotic pressure |
-| H | Non-catalyst water consumption halved on each side (stoichiometric $(i - i_{lim})/(2F)$ per side). The `has_catalyst=False` build error elsewhere is not addressed |
-| I | `_get_performance_contents` calls `self.get_power_electrical(time_point)` |
-| J | Scaling conditions are `ind[3] in ("H_+", "H2O")` and `ind[3] in ("OH_-", "H2O")` |
-| K | State-variable check tests both names (`any(v in define_state_vars() for v in (...))`; the loop variable `set` shadows the builtin, so a set intersection would not work) |
-| L | Acid-channel guess loop de-indented out of the base-channel loop |
-| M | `disable_zero_transport_constraints` first restores everything it disabled on a previous call, so re-initializing after a parameter becomes non-zero re-enables its flux |
-| N | Docstring says "1D" |
+### 0.1 Not changed
 
-### 0.3 Benchmark results (Section 1 flowsheet)
+The other bugs and fixes in Sections 2 and 5 (bugs C–N; fixes F3–F7) are **not** applied in this model. At the settings `bpmed.py` uses they do not affect charge balance: $\eta = 1$ (bug D), $N_{es} = 1$ (bug E), $t_{cem,H^+} = t_{cem,OH^-} = 0$ (bug F), and only one salt cation and one salt anion (bug C). Bugs G–N concern water transport, scaling, error checks and initialization, not charge. They are documented here for later models.
 
-Max over nodes of $|q_k|$, A/m², and outlet $\sum_j z_jc_j$, mol/m³:
+### 0.2 Effect of each fix (simple flowsheet)
 
-| Point | Model | $\max\lvert q
-vert$ salt / acid / base | Outlet $\sum zc$ diluate / acid / base | Solver |
-|---|---|---|---|---|
-| Optimized ($i pprox 450$ A/m²) | before | 44.5 / 20.2 / 63.9 | 23.1 / 223 / −606 | optimal ×3 |
-| | after | 2e−13 / 1e−13 / 2e−13 | 0 / 2e−11 / −3e−11 | optimal, **maxIterations**, optimal |
-| Square (150 V) | before | 61.8 / 108 / 46.2 | 148 / −1704 / 1375 | optimal |
-| | after | 1e−12 / 4e−10 / 4e−10 | 3e−6 / −6e−6 / 1e−6 | optimal |
+[`simple_bmed.py`](../electroneutrality_validation/simple_bmed.py) (one stack, `bpmed.py` stack design, 150 V, 360 g/L brine). Outlet $\sum_j z_jc_j$, mol/m³:
 
-The benchmark is fixed: no channel gains net charge, and outlets are neutral to solver tolerance (the ~1e−6 mol/m³ at the square point is the $10^{-5}$ mol/m³ H⁺/OH⁻ of the feed, against 3500 mol/m³ NaCl).
+| Model | Diluate | Acid | Base | Current (A/m²) | HCl / NaOH purity |
+|---|---|---|---|---|---|
+| Original | +32 | −113 | +49 | 196 | 65.2 % / 50.3 % |
+| F2b only | ~0 | −0.21 | +0.22 | 189.3 | 55.60 % / 46.15 % |
+| F1a + F2b (this model) | ~1e−12 | ~1e−13 | ~1e−14 | 189.3 | 55.58 % / 46.13 % |
 
-Effect on results: at the optimized point LCOP falls slightly (HCl 0.568 → 0.562, NaOH 0.518 → 0.513 USD/kg). At the square point the current at 150 V rises from 87 to 118 A/m² at the outlet, since the BPM now passes the salt-leak current that was dropped before.
+Here F2b removes almost all of the error. F1a removes the rest: the acid and base carry little salt in this once-through stack, so the salt-leak current $i^{bpm}_{lim}$ that the original model dropped is small. In the `bpmed.py` feed-and-bleed flowsheet (Section 1) salt builds up in the recycled acid and base, and at 150 V bug A is the larger error (Section 3.2).
 
-With the fixed model used in `bpmed.py`: in `flowsheets/bpmed.py::initialize`, the second solve (optimization at fixed `nacl_recovery`) now stops at the iteration limit; the final solve still ends optimal. The same cause made `unit_models/tests/test_bpmed.py::test_BPMED_direct_pass_through` fail: jumping from the initialized point (recovery 0.50) straight to an optimization at 0.55 does not converge with both A and G fixed (reverting either one alone makes it converge). Solving first at the initialized recovery fixes it (warm start, then 0.55, 0.6). On this branch `bpmed.py` and `test_bpmed.py` still use the original model and are unchanged from `main`, so this warm start is needed only once `bpmed.py` is switched to the fixed model.
+### 0.3 Tests
 
-### 0.4 Tests
-
-`electroneutrality_validation/test_nmsu_electroneutrality.py` asserts, on the `bpmed.py` stack design used by `simple_bmed.py` (50 triplets, 1 m × 1 m, 0.38 mm channels, 190 A/m², 360 g/L brine) at two inlet states: zero charge flux into every channel at every node; neutral outlets; the BPM salt leak active and equal to $i^{bpm}_{lim}$; IEM migration carrying $i$; ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential; and agreement with the new `charge_flux_into_channel`. Its helper `electroneutrality_validation/nmsu_test_stack.py::nmsu_breakdown` no longer divides the diluate terms by $N_{es}$. The run-time patch `patch_bpm_check` used for the benchmark in Section 1 is no longer needed and has been removed. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (15 tests).
+`electroneutrality_validation/test_nmsu_electroneutrality.py` asserts, on the `bpmed.py` stack design used by `simple_bmed.py` (50 triplets, 1 m × 1 m, 0.38 mm channels, 190 A/m², 360 g/L brine) at two inlet states: zero charge flux into every channel at every node; neutral outlets; for F1a, the BPM salt leak active and equal to $i^{bpm}_{lim}$; for F2b, ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (13 tests).
 
 ---
 
@@ -242,7 +222,7 @@ These do not break charge balance (except P1, which is bug B), but they make the
 
 ## 5. Proposed fixes
 
-These were the proposals. **F1a, F2b, F3, F4, F5, F6 and F7 (G–N) are now implemented, together with bug C (Section 0).** Each lists the edits it needs, so you can pick. The **recommended minimal set for electroneutrality** is **F1 + F2b + F3 + F4 + F5**, plus the diagnostic **F6**. That set makes $q_k = 0$ hold identically, for any parameter values, with about 40 changed lines in the model file and none in `bpmed.py`.
+These were the proposals. **Only F1a and F2b are implemented (Section 0).** Each lists the edits it needs, so you can pick. The **recommended minimal set for electroneutrality** is **F1 + F2b + F3 + F4 + F5**, plus the diagnostic **F6**. That set makes $q_k = 0$ hold identically, for any parameter values, with about 40 changed lines in the model file and none in `bpmed.py`.
 
 ### F1. Bug A: stop zeroing the BPM salt flux (required)
 

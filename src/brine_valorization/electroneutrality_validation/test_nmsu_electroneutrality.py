@@ -3,11 +3,11 @@ Electroneutrality of the NMSU BMED model (with the electroneutrality fixes) on
 the bpmed.py stack design used by simple_bmed.py, at constant current
 (electroneutrality_validation/nmsu_test_stack.py).
 
-The model must carry no net charge into any channel. The NMSU tests check
-the fixes for the two causes of the former imbalance (bugs A and B of
+The model must carry no net charge into any channel. The tests check the two
+fixes for the causes of the former imbalance (bugs A and B of
 documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md):
-the BPM Na+/Cl- leak is no longer switched off at initialization, and IEM
-diffusion carries no net current (diffusion potential, fix F2b).
+F1a, the BPM Na+/Cl- leak is no longer switched off at initialization; and
+F2b, IEM diffusion carries no net current (diffusion potential).
 
 Run:  pytest src/brine_valorization/electroneutrality_validation/test_nmsu_electroneutrality.py
 """
@@ -16,7 +16,7 @@ import pytest
 from pyomo.environ import value
 
 from brine_valorization.electroneutrality_validation.nmsu_test_stack import (
-    F, MID, BRINE, CHANNELS, CURRENT_DENSITY, solve_nmsu, nmsu_breakdown,
+    F, CHARGE, MID, BRINE, CHANNELS, CURRENT_DENSITY, solve_nmsu, nmsu_breakdown,
     nmsu_net,
 )
 
@@ -39,16 +39,13 @@ def nmsu():
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
 def test_nmsu_breakdown_matches_mass_transfer(nmsu, state):
-    """The mechanism breakdown adds up to the solved mass-transfer terms and
-    to the model's own charge_flux_into_channel diagnostic."""
+    """The mechanism breakdown adds up to the solved mass-transfer terms."""
     u = nmsu[state]
     for x in u.diluate.length_domain:
         bd = nmsu_breakdown(u, x)
         net = nmsu_net(u, x)
-        for ch, k in (("salt", "diluate"), ("acid", "acidate"), ("base", "basate")):
+        for ch in CHANNELS:
             assert bd[ch]["net"] == pytest.approx(net[ch], abs=1e-6 * I)
-            assert value(u.charge_flux_into_channel[0, x, k]) == pytest.approx(
-                net[ch], abs=1e-6 * I)
 
 
 @pytest.mark.component
@@ -68,29 +65,16 @@ def test_nmsu_outlets_electroneutral(nmsu, state):
     u = nmsu[state]
     x = u.diluate.length_domain.last()
     for k in ("diluate", "acidate", "basate"):
-        c_tot = sum(value(getattr(u, k).properties[0, x].conc_mol_phase_comp["Liq", j])
-                    for j in ("Na_+", "Cl_-"))
-        assert value(u.charge_concentration[0, x, k]) == pytest.approx(
-            0, abs=1e-8 * c_tot)
-
-
-@pytest.mark.component
-@pytest.mark.parametrize("state", ["mid", "salty"])
-def test_nmsu_iem_migration_is_neutral(nmsu, state):
-    """Fixed transport numbers summing to 1 make IEM migration carry exactly
-    i."""
-    u = nmsu[state]
-    for x in u.diluate.length_domain:
-        bd = nmsu_breakdown(u, x)
-        assert bd["salt"]["IEM migration"] == pytest.approx(0, abs=1e-6 * I)
-        assert bd["acid"]["IEM migration"] == pytest.approx(-I, rel=1e-6)
-        assert bd["base"]["IEM migration"] == pytest.approx(I, rel=1e-6)
+        c = {j: value(getattr(u, k).properties[0, x].conc_mol_phase_comp["Liq", j])
+             for j in CHARGE}
+        assert sum(CHARGE[j] * c[j] for j in CHARGE) == pytest.approx(
+            0, abs=1e-8 * (c["Na_+"] + c["Cl_-"]))
 
 
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
 def test_nmsu_bpm_carries_current(nmsu, state):
-    """Bug A fixed: the BPM Na+/Cl- leak is active and carries i_lim; water
+    """F1a (bug A): the BPM Na+/Cl- leak is active and carries i_lim; water
     splitting carries the rest of i."""
     u = nmsu[state]
     for (t, x, p, j), v in u.elec_migration_bpem_flux.items():
@@ -109,7 +93,7 @@ def test_nmsu_bpm_carries_current(nmsu, state):
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
 def test_nmsu_diffusion_carries_no_current(nmsu, state):
-    """Bug B fixed: on each IEM, salt diffuses (non-zero ion fluxes) but the
+    """F2b (bug B): on each IEM, salt diffuses (non-zero ion fluxes) but the
     diffusion potential makes the diffusive fluxes carry no net current."""
     u = nmsu[state]
     for x in u.diluate.length_domain:
