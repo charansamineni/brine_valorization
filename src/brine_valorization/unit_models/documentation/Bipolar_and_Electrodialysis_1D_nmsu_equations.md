@@ -821,7 +821,7 @@ The original model (before the electroneutrality fixes) against Dhanasekaran et 
 | 13 pressure drop | Darcy–Weisbach, Gurreri | Section 2.1, refers to WaterTAP | matches Wright 2018, Eqs. 24–25, 28, 37–38 |
 | — | electroneutrality | not discussed | the paper has no charge-balance check |
 
-**Parameters.** The NMSU test stack in `unit_models/tests/nmsu_test_stack.py` matches Tables 4 and 6 of the paper. That covers the transport numbers and diffusivities of Na⁺ and Cl⁻ in the AEM and CEM, the water transport numbers (4.3, 5.8), water permeabilities, $\sigma = Q = 5$ M, $k_2(0) = 2\times10^{-6}$ s⁻¹, $\varepsilon_r = 30$, $K_{AEL}$ = 50 M, $K_{CEL}$ = 0.01 M (Table 6), $r_{el}$ = 0.01 Ω m², $k_0$, $k_1$. Differences:
+**Parameters.** The NMSU test stack in `electroneutrality_validation/nmsu_test_stack.py` matches Tables 4 and 6 of the paper. That covers the transport numbers and diffusivities of Na⁺ and Cl⁻ in the AEM and CEM, the water transport numbers (4.3, 5.8), water permeabilities, $\sigma = Q = 5$ M, $k_2(0) = 2\times10^{-6}$ s⁻¹, $\varepsilon_r = 30$, $K_{AEL}$ = 50 M, $K_{CEL}$ = 0.01 M (Table 6), $r_{el}$ = 0.01 Ω m², $k_0$, $k_1$. Differences:
 
 | Parameter | Paper | Code | Note |
 |---|---|---|---|

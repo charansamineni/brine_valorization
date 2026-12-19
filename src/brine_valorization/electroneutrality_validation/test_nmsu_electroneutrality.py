@@ -1,6 +1,6 @@
 """
 Electroneutrality of the NMSU BMED model on the Lugo et al. (2026) bench stack
-geometry (unit_models/tests/nmsu_test_stack.py).
+geometry (electroneutrality_validation/nmsu_test_stack.py).
 
 The model must carry no net charge into any channel. The NMSU tests check
 the fixes for the two causes of the former imbalance (bugs A and B of
@@ -8,13 +8,13 @@ unit_models/documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md)
 the BPM Na+/Cl- leak is no longer switched off at initialization, and IEM
 diffusion carries no net current (diffusion potential, fix F2b).
 
-Run:  pytest src/brine_valorization/unit_models/tests/test_nmsu_electroneutrality.py
+Run:  pytest src/brine_valorization/electroneutrality_validation/test_nmsu_electroneutrality.py
 """
 
 import pytest
 from pyomo.environ import value
 
-from brine_valorization.unit_models.tests.nmsu_test_stack import (
+from brine_valorization.electroneutrality_validation.nmsu_test_stack import (
     F, MID, CHANNELS, solve_nmsu, nmsu_breakdown, nmsu_net,
 )
 

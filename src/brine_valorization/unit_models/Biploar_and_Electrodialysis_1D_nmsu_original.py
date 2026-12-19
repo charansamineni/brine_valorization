@@ -1,6 +1,6 @@
 # Frozen copy of unit_models/Biploar_and_Electrodialysis_1D_nmsu.py as of commit
 # 2dacba7, before the electroneutrality fixes. Used only by
-# flowsheets/simple_bmed.py to compare the original and fixed models.
+# electroneutrality_validation/simple_bmed.py to compare the original and fixed models.
 # Do not edit.
 #################################################################################
 # WaterTAP Copyright (c) 2020-2024, The Regents of the University of California,

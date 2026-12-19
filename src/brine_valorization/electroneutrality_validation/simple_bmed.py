@@ -26,7 +26,7 @@ Run either NMSU model, before or after the electroneutrality fixes:
 ``original`` is the frozen pre-fix copy
 ``unit_models/Biploar_and_Electrodialysis_1D_nmsu_original.py``; ``fixed`` is ``unit_models/Biploar_and_Electrodialysis_1D_nmsu.py``. Run each
 model in its own process. The measurements are written to
-``flowsheets/results/simple_bmed_<model>.json``.
+``electroneutrality_validation/results/simple_bmed_<model>.json``.
 """
 
 import argparse
@@ -286,7 +286,7 @@ def build(model="fixed", finite_elements=10):
     # H+/OH-), so the empirical BPM resistance 0.108/sum(c_mass) is very large
     # at x = 0 (~470 ohm m2) and exceeds the default bounds. In bpmed.py the
     # feed-and-bleed recycle keeps ions in those inlets; here the bounds are
-    # widened, as in unit_models/tests/nmsu_test_stack.py.
+    # widened, as in electroneutrality_validation/nmsu_test_stack.py.
     u.total_areal_resistance_x.setub(None)
     u.voltage_x.setub(None)
 

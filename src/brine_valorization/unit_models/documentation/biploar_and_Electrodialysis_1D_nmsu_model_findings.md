@@ -17,7 +17,7 @@ Line numbers refer to the file as of this date (commit `0633d95`); constraint na
 - `claude_docs/BMED_electroneutrality_chat.pdf`: first diagnosis (causes A–E);
 - `validation/electroneutrality.md`: the same analysis on the Lugo et al. (2026) bench stack, comparing against the Lugo-based model.
 
-> **Note on this branch (`chris_NMSU_electroneutrality_fix`).** This branch carries only the NMSU model, its tests, the simple flowsheet that compares the original and fixed models (`flowsheets/simple_bmed.py`), and this documentation. The `validation/` folder is not on this branch: its electroneutrality test and helpers are now `unit_models/tests/test_nmsu_electroneutrality.py` and `unit_models/tests/nmsu_test_stack.py`, and the frozen pre-fix model is `unit_models/Biploar_and_Electrodialysis_1D_nmsu_original.py`. Other files this note mentions (`claude_docs/`, `CLAUDE.md`, `validation/electroneutrality.md`, `validation/README.md`, `validation/nmsu_batch.py`, `validation/plot_validation.py`, `validation/nmsu_comparison/`, `lugo_bmed_updated.py`) are on the `updated_bmed` branch only.
+> **Note on this branch (`chris_NMSU_electroneutrality_fix`).** This branch carries only the NMSU model, its tests, the simple flowsheet that compares the original and fixed models (`electroneutrality_validation/simple_bmed.py`), and this documentation. The `validation/` folder is not on this branch: its electroneutrality test and helpers are now `electroneutrality_validation/test_nmsu_electroneutrality.py` and `electroneutrality_validation/nmsu_test_stack.py`, and the frozen pre-fix model is `unit_models/Biploar_and_Electrodialysis_1D_nmsu_original.py`. Other files this note mentions (`claude_docs/`, `CLAUDE.md`, `validation/electroneutrality.md`, `validation/README.md`, `validation/nmsu_batch.py`, `validation/plot_validation.py`, `validation/nmsu_comparison/`, `lugo_bmed_updated.py`) are on the `updated_bmed` branch only.
 
 `claude_docs/bmed_model_reference.pdf` was not used as a source (see `CLAUDE.md`). Every citation below was checked against the paper's full text in the Zotero library, except where marked **[not verified]**.
 
@@ -72,7 +72,7 @@ In `flowsheets/bpmed.py::initialize`, the second solve (optimization at fixed `n
 
 ### 0.4 Tests
 
-`unit_models/tests/test_nmsu_electroneutrality.py` asserts, on the Lugo stack at two inlet states: zero charge flux into every channel at every node; neutral outlets; the BPM salt leak active and equal to $i^{bpm}_{lim}$; IEM migration carrying $i$; ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential; and agreement with the new `charge_flux_into_channel`. Its helper `unit_models/tests/nmsu_test_stack.py::nmsu_breakdown` no longer divides the diluate terms by $N_{es}$. The run-time patch `patch_bpm_check` used for the benchmark in Section 1 is no longer needed and has been removed. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (15 tests).
+`electroneutrality_validation/test_nmsu_electroneutrality.py` asserts, on the Lugo stack at two inlet states: zero charge flux into every channel at every node; neutral outlets; the BPM salt leak active and equal to $i^{bpm}_{lim}$; IEM migration carrying $i$; ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential; and agreement with the new `charge_flux_into_channel`. Its helper `electroneutrality_validation/nmsu_test_stack.py::nmsu_breakdown` no longer divides the diluate terms by $N_{es}$. The run-time patch `patch_bpm_check` used for the benchmark in Section 1 is no longer needed and has been removed. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (15 tests).
 
 ---
 
@@ -100,8 +100,8 @@ In `flowsheets/bpmed.py::initialize`, the second solve (optimization at fixed `n
 | [`flowsheets/bpmed.py`](../../flowsheets/bpmed.py) | Top-level flowsheet: NaCl brine feed + low-TDS water feed → `BPMED` → costing. Its `__main__` block is the benchmark |
 | [`analysis/data_generation/bpmed_sweep.py`](../../analysis/data_generation/bpmed_sweep.py) | Parameter sweep over `flowsheets/bpmed.build_bpmed` |
 | [`unit_models/tests/test_bpmed.py`](../tests/test_bpmed.py) | Tests of the `BPMED` block |
-| [`unit_models/tests/nmsu_test_stack.py`](../tests/nmsu_test_stack.py) | The stack alone with Lugo et al. (2026) Table 1 geometry, used by `test_nmsu_electroneutrality.py` |
-| [`flowsheets/simple_bmed.py`](../../flowsheets/simple_bmed.py) | One stack, no recycles, `bpmed.py` parameters; runs the original or fixed model and records the net charge along each channel |
+| [`electroneutrality_validation/nmsu_test_stack.py`](../../electroneutrality_validation/nmsu_test_stack.py) | The stack alone with Lugo et al. (2026) Table 1 geometry, used by `test_nmsu_electroneutrality.py` |
+| [`electroneutrality_validation/simple_bmed.py`](../../electroneutrality_validation/simple_bmed.py) | One stack, no recycles, `bpmed.py` parameters; runs the original or fixed model and records the net charge along each channel |
 
 So the stack is used by one real flowsheet, `flowsheets/bpmed.py`. Its `__main__` case is the benchmark proposed here:
 
@@ -460,7 +460,7 @@ The run script is not in the repository (no code was added in this review). It d
 1. `m = flowsheets.bpmed.build_bpmed(NaCl=360, stages=1, add_feed_bleed_for_acid_base=True, add_feed_bleed_for_brine=False, add_mvc=False)`, with `u = m.fs.bpmed.bpmed[0]`.
 2. Optionally, the run-time patch `patch_bpm_check(u)` (the "A fixed" variant; since removed, as fix F1a makes it unnecessary) before any initialization.
 3. Either `flowsheets.bpmed.initialize(m)` (optimized point), or the square point: the first part of `initialize` up to `m.fs.costing.initialize()`, then one IPOPT solve.
-4. At each $x$: `unit_models.tests.nmsu_test_stack.nmsu_breakdown(u, x)` (by mechanism) and `nmsu_net(u, x)` (from the solved mass-transfer terms), and $\sum_j z_j c_j$ from `conc_mol_phase_comp` of each channel.
+4. At each $x$: `electroneutrality_validation.nmsu_test_stack.nmsu_breakdown(u, x)` (by mechanism) and `nmsu_net(u, x)` (from the solved mass-transfer terms), and $\sum_j z_j c_j$ from `conc_mol_phase_comp` of each channel.
 
 Run time: about 10 min for the optimized point, 2 min for the square point. F6 proposes turning this into a test.
 
