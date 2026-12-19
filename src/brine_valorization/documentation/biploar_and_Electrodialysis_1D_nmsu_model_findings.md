@@ -72,7 +72,7 @@ With the fixed model used in `bpmed.py`: in `flowsheets/bpmed.py::initialize`, t
 
 ### 0.4 Tests
 
-`electroneutrality_validation/test_nmsu_electroneutrality.py` asserts, on the Lugo stack at two inlet states: zero charge flux into every channel at every node; neutral outlets; the BPM salt leak active and equal to $i^{bpm}_{lim}$; IEM migration carrying $i$; ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential; and agreement with the new `charge_flux_into_channel`. Its helper `electroneutrality_validation/nmsu_test_stack.py::nmsu_breakdown` no longer divides the diluate terms by $N_{es}$. The run-time patch `patch_bpm_check` used for the benchmark in Section 1 is no longer needed and has been removed. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (15 tests).
+`electroneutrality_validation/test_nmsu_electroneutrality.py` asserts, on the `bpmed.py` stack design used by `simple_bmed.py` (50 triplets, 1 m × 1 m, 0.38 mm channels, 190 A/m², 360 g/L brine) at two inlet states: zero charge flux into every channel at every node; neutral outlets; the BPM salt leak active and equal to $i^{bpm}_{lim}$; IEM migration carrying $i$; ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential; and agreement with the new `charge_flux_into_channel`. Its helper `electroneutrality_validation/nmsu_test_stack.py::nmsu_breakdown` no longer divides the diluate terms by $N_{es}$. The run-time patch `patch_bpm_check` used for the benchmark in Section 1 is no longer needed and has been removed. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (15 tests).
 
 ---
 
@@ -100,7 +100,7 @@ With the fixed model used in `bpmed.py`: in `flowsheets/bpmed.py::initialize`, t
 | [`flowsheets/bpmed.py`](../flowsheets/bpmed.py) | Top-level flowsheet: NaCl brine feed + low-TDS water feed → `BPMED` → costing. Its `__main__` block is the benchmark |
 | [`analysis/data_generation/bpmed_sweep.py`](../analysis/data_generation/bpmed_sweep.py) | Parameter sweep over `flowsheets/bpmed.build_bpmed` |
 | [`unit_models/tests/test_bpmed.py`](../unit_models/tests/test_bpmed.py) | Tests of the `BPMED` block |
-| [`electroneutrality_validation/nmsu_test_stack.py`](../electroneutrality_validation/nmsu_test_stack.py) | The stack alone with Lugo et al. (2026) Table 1 geometry, used by `test_nmsu_electroneutrality.py` |
+| [`electroneutrality_validation/nmsu_test_stack.py`](../electroneutrality_validation/nmsu_test_stack.py) | The stack alone with the `bpmed.py` stack design (as in `simple_bmed.py`), used by `test_nmsu_electroneutrality.py` |
 | [`electroneutrality_validation/simple_bmed.py`](../electroneutrality_validation/simple_bmed.py) | One stack, no recycles, `bpmed.py` parameters; runs the original or fixed model and records the net charge along each channel |
 
 So the stack is used by one real flowsheet, `flowsheets/bpmed.py`. Its `__main__` case is the benchmark proposed here:

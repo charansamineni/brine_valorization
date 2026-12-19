@@ -1,6 +1,7 @@
 """
-Electroneutrality of the NMSU BMED model on the Lugo et al. (2026) bench stack
-geometry (electroneutrality_validation/nmsu_test_stack.py).
+Electroneutrality of the NMSU BMED model (with the electroneutrality fixes) on
+the bpmed.py stack design used by simple_bmed.py, at constant current
+(electroneutrality_validation/nmsu_test_stack.py).
 
 The model must carry no net charge into any channel. The NMSU tests check
 the fixes for the two causes of the former imbalance (bugs A and B of
@@ -15,14 +16,15 @@ import pytest
 from pyomo.environ import value
 
 from brine_valorization.electroneutrality_validation.nmsu_test_stack import (
-    F, MID, CHANNELS, solve_nmsu, nmsu_breakdown, nmsu_net,
+    F, MID, BRINE, CHANNELS, CURRENT_DENSITY, solve_nmsu, nmsu_breakdown,
+    nmsu_net,
 )
 
-I = 600.0  # A/m2
+I = CURRENT_DENSITY  # A/m2
 # Acid and base carrying 1 M NaCl: the NMSU empirical BPM limiting current is
 # then ~27 A/m2 instead of ~0.01 A/m2, so bug A is visible.
 SALTY = {
-    "salt": {"Na_+": 3000, "Cl_-": 3000, "H_+": 1e-4, "OH_-": 1e-4},
+    "salt": BRINE,
     "acid": {"Na_+": 1000, "Cl_-": 2000, "H_+": 1000, "OH_-": 1e-8},
     "base": {"Na_+": 2000, "Cl_-": 1000, "H_+": 1e-8, "OH_-": 1000},
 }

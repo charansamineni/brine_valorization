@@ -3,16 +3,16 @@ Helpers for the NMSU BMED electroneutrality tests.
 
 Builds the NMSU bipolar-membrane electrodialysis model
 (``unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py``, the model with the
-electroneutrality fixes) for the bench stack
-of Lugo et al. (2026), Table 1 (geometry, flows, 600 A/m2), solves it at a
-given inlet state, and breaks the net charge flux into each channel down by
-transport mechanism.
+electroneutrality fixes) with the stack design of
+``unit_models/bpmed.py::BPMEDData.set_fixed_operation`` (50 triplets, 1 m x 1 m
+cells, 0.38 mm channels), the same stack as ``simple_bmed.py``, run at constant
+current. It solves the stack at a given inlet state and breaks the net charge
+flux into each channel down by transport mechanism.
 
 The constitutive parameters (transport numbers, membrane diffusivities,
 empirical BPM resistance and limiting current, catalyst water splitting,
 water transport) are the values that
-``unit_models/bpmed.py::BPMEDData.set_fixed_operation`` sets; the model is not
-refitted to Lugo.
+``unit_models/bpmed.py::BPMEDData.set_fixed_operation`` sets.
 
 The net charge flux into channel k is
 
@@ -56,20 +56,20 @@ MW = {"H2O": 18.015e-3, "Na_+": 22.99e-3, "Cl_-": 35.45e-3, "H_+": 1.008e-3,
 MOBILITY = {"Na_+": 5.19e-8, "Cl_-": 7.92e-8, "H_+": 36.23e-8, "OH_-": 20.64e-8}
 DIFFUSIVITY = {"Na_+": 1.33e-9, "Cl_-": 2.03e-9, "H_+": 9.31e-9, "OH_-": 5.27e-9}
 
-# Lugo channel names -> NMSU channel names
+# Channel names used by the tests -> NMSU channel names
 CHANNEL_MAP = {"salt": "diluate", "acid": "acidate", "base": "basate"}
 
-# Lugo Table 1 stack
-LUGO_GEOMETRY = {
-    "cell_length": 0.551,  # m; L * b = 207 cm2
-    "cell_width": 0.0376,  # m
-    "cell_triplet_num": 5,
-    "channel_height": 7.6e-4,  # m
+# Stack design of bpmed.py::set_fixed_operation, as in simple_bmed.py
+STACK_GEOMETRY = {
+    "cell_length": 1.0,  # m
+    "cell_width": 1.0,  # m
+    "cell_triplet_num": 50,
+    "channel_height": 3.8e-4,  # m
 }
-CURRENT_DENSITY = 600.0  # A/m2
+# Close to the average current density of the simple_bmed.py stack at 150 V
+CURRENT_DENSITY = 190.0  # A/m2
 
 F = 96485.33212
-# Channel names used by the tests -> NMSU channel names
 CHANNELS = ["salt", "acid", "base"]
 NMSU_NAME = CHANNEL_MAP
 
@@ -123,9 +123,9 @@ def fix_parameters(u):
     u.k_b.fix(5e4)
 
 
-def build_nmsu(finite_elements=5, temperature=297.15,
+def build_nmsu(finite_elements=5, temperature=298.15,
                current_density=CURRENT_DENSITY):
-    """NMSU stack with Lugo geometry, constant current. Inlet flows are left
+    """NMSU stack with the bpmed.py geometry, constant current. Inlet flows are left
     at their defaults; set them with ``set_inlet``."""
     m = ConcreteModel()
     m.fs = FlowsheetBlock(dynamic=False)
@@ -149,15 +149,15 @@ def build_nmsu(finite_elements=5, temperature=297.15,
     )
     u = m.fs.stack[0]
     fix_parameters(u)
-    g = LUGO_GEOMETRY
+    g = STACK_GEOMETRY
     u.cell_length.fix(g["cell_length"])
     u.cell_width.fix(g["cell_width"])
     u.cell_triplet_num.fix(g["cell_triplet_num"])
     for ch in CHANNEL_MAP.values():
         u.channel_height[ch].fix(g["channel_height"])
-    # The empirical BPM resistance 0.108/sum(c_mass) diverges for the
-    # ion-free acid and base of Table 1 at t = 0 (~1e5 ohm m2); widen the
-    # upper bounds so the start-up steps are feasible.
+    # The empirical BPM resistance 0.108/sum(c_mass) is very large for
+    # nearly ion-free acid and base; widen the upper bounds, as in
+    # simple_bmed.py, so initialization stays feasible.
     u.total_areal_resistance_x.setub(None)
     u.voltage_x.setub(None)
     u.current_applied[0].fix(
@@ -184,15 +184,15 @@ def scale(m):
         for idx in var:
             v = value(var[idx])
             iscale.set_scaling_factor(var[idx], 1 / v if v else 1)
-    iscale.set_scaling_factor(u.cell_width, 10)
-    iscale.set_scaling_factor(u.cell_length, 10)
+    iscale.set_scaling_factor(u.cell_width, 1)
+    iscale.set_scaling_factor(u.cell_length, 1)
     iscale.set_scaling_factor(u.k_a, 1e-2)
     iscale.set_scaling_factor(u.k_b, 1e-3)
     iscale.set_scaling_factor(u.flux_splitting, 1e2)
     iscale.set_scaling_factor(u.current_density_x, 1e-2)
     iscale.set_scaling_factor(u.voltage_x, 1e-1)
-    iscale.set_scaling_factor(u.current_applied, 1e-1)
-    iscale.set_scaling_factor(u.cell_triplet_num, 1 / 5)
+    iscale.set_scaling_factor(u.current_applied, 1e-2)
+    iscale.set_scaling_factor(u.cell_triplet_num, 1e-2)
     iscale.set_scaling_factor(u.electrodes_resistance, 1e2)
     for v in (u.velocity_diluate, u.velocity_acidate, u.velocity_basate):
         iscale.set_scaling_factor(v, 1e2)
@@ -262,10 +262,15 @@ def nmsu_net(u, x, t=0):
     }
 
 
-FLOW = {"salt": 1.5e-5, "acid": 1.25e-5, "base": 1.5e-5}  # m3/s, Table 1
-# Mid-batch state of the Lugo et al. (2026) batch, electroneutral inlets
+# Inlet flows of simple_bmed.py (bpmed.py::setup_feeds): 1 L/s brine, and
+# 1 L/s low-TDS water split between the acid and base channels
+FLOW = {"salt": 1e-3, "acid": 5e-4, "base": 5e-4}  # m3/s
+# 360 g/L NaCl brine, as in simple_bmed.py
+BRINE = {"Na_+": 6160, "Cl_-": 6160, "H_+": 1e-4, "OH_-": 1e-4}  # mol/m3
+# Acid and base partway to product strength (about 1 M HCl / NaOH with a
+# little NaCl); electroneutral inlets
 MID = {
-    "salt": {"Na_+": 3000, "Cl_-": 3000, "H_+": 1e-4, "OH_-": 1e-4},
+    "salt": BRINE,
     "acid": {"Na_+": 20, "Cl_-": 1020, "H_+": 1000, "OH_-": 1e-8},
     "base": {"Na_+": 1020, "Cl_-": 20, "H_+": 1e-8, "OH_-": 1000},
 }
