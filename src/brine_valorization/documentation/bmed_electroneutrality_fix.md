@@ -26,6 +26,52 @@
 +                    self.elec_migration_bpem_flux[t, x, p, j].fix(0)
 ```
 
+### What the deleted code did
+
+The loop is in [`disable_zero_transport_constraints()`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3034), which runs at the start of initialization. That routine finds fluxes that are physically zero and removes them from the problem, so the solver does not carry equations that reduce to 0 = 0.
+
+| Name | What it represents |
+|---|---|
+| `t, x, p, j` | Time point, position along the channel, phase (`"Liq"`) and component (an ion or H₂O) |
+| `self.eq_elec_migration_bpem_flux[t, x, p, j]` | The constraint that defines the migration flux of component $j$ through the bipolar membrane (BPM) at node $(t, x)$ |
+| `self.elec_migration_bpem_flux[t, x, p, j]` | The migration flux variable, mol m⁻² s⁻¹, positive from base to acid |
+| `self.solute_diffusivity_membrane["bpem", j]` | Diffusivity of solute $j$ in the BPM, m² s⁻¹ |
+| `.deactivate()` / `.fix(0)` | Drop the constraint and pin the flux variable at 0 |
+
+The loop said: for every component that has a BPM migration equation, if its BPM diffusivity is 0, delete the equation and set its migration flux to 0. In practice this affected only Na⁺ and Cl⁻. H⁺ and OH⁻ never get a BPM migration equation (their migration flux is fixed at 0 when the constraint is built), and H₂O has no entry in `solute_diffusivity_membrane`.
+
+### What was wrong with it
+
+1. **It tested the wrong parameter.** With a catalyst (`has_catalyst=True`, as in `bpmed.py`), the [Na⁺/Cl⁻ migration equation](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L1867-L1872) is
+
+   ```python
+   elec_migration_bpem_flux[t, x, p, j] == 0.5 * current_utilization * current_dens_lim_bpem[t, x] / (z_j * F)
+   ```
+
+   Each salt ion carries half of the salt-leak current $i^{bpm}_{lim}$ (`current_dens_lim_bpem`). The diffusivity does not appear in the equation, so a zero diffusivity says nothing about whether this flux is zero.
+
+2. **`bpmed.py` sets every BPM diffusivity to 0** ([`bpmed.py` L1150–L1151](../unit_models/bpmed.py#L1150-L1151)):
+
+   ```python
+   for ion in self.bpmed_property_package.config.solute_list:
+       bpmed.solute_diffusivity_membrane["bpem", ion].fix(0)
+   ```
+
+   So the test was always true, and the Na⁺/Cl⁻ BPM flux was always fixed at 0.
+
+3. **The current balance still counted the salt leak.** With a catalyst, [`eq_current_relationship`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L1501-L1505) splits the BPM current as
+
+   ```python
+   current_density_x == current_dens_lim_bpem + flux_splitting * F
+   ```
+
+   Only `flux_splitting` (water splitting, which makes H⁺ and OH⁻) had ions attached once the salt flux was fixed at 0. The share $i^{bpm}_{lim}$ of the current entered the membrane with no ion carrying it. At every node the acid channel was short $i^{bpm}_{lim}$ of positive charge and the base channel short $i^{bpm}_{lim}$ of negative charge, so neither channel stayed electroneutral.
+
+### How the new code fixes it
+
+- **With a catalyst**, the salt flux is never switched off. Its equation stays active, so Na⁺ (base → acid) and Cl⁻ (acid → base) carry the $i^{bpm}_{lim}$ share of the current, and the charge entering each channel through the BPM matches the current.
+- **Without a catalyst**, the flux equation is $t_{bpem,j}\,\eta\,\min(i, i^{bpm}_{lim})/(z_jF)$, which depends on the BPM transport number `ion_trans_number_membrane`. The check now tests that parameter, so the flux is switched off only when its own equation makes it zero.
+
 ## Fix F2b
 
 [`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L1050–L1061](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L1050-L1061)
