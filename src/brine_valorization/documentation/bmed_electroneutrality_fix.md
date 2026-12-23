@@ -265,8 +265,6 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 
 This fix replaces the original Nernst-Planck simplified equation for calculating flux, with a new, corrected equation (see derivation in Section X). In the original equation:
 
-Equation,
-
 $$
 \begin{equation}
     J_j = J_j^{mig} + J_j^{diff}
