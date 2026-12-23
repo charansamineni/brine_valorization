@@ -263,23 +263,23 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +            iscale.constraint_scaling_transform(c, sf)
 ```
 
-This fix replaces the original Nernst-Planck simplified equation for calculating flux, with a new, corrected equation (see derivation in Section X). In the original equation:
+This fix replaces the original Nernst-Planck simplified equation for calculating flux, with a new, corrected equation (see derivation in [Derivation of New Model Equations](#derivation-of-new-model-equations)). In the original equation:
 
 $$
 \begin{equation}
-    J_j = J_j^{mig} + J_j^{diff}
+    J_j = J_j^{mig} + J_j^{diff} \tag{1}
 \end{equation}
 $$
 
 $$
 \begin{equation}
-    J_j^{mig} = \frac{t_j \eta i}{z_j F},
+    J_j^{mig} = \frac{t_j \eta i}{z_j F}, \tag{2}
 \end{equation}
 $$
 
 $$
 \begin{equation}
-    J_j^{diff} = -\frac{D_j}{\ell} \Delta C_j,
+    J_j^{diff} = -\frac{D_j}{\ell} \Delta C_j, \tag{3}
 \end{equation}
 $$
 
@@ -287,13 +287,13 @@ the authors incorrectly dropped the E-field term. They also do not enforce that 
 
 $$
 \begin{equation}
-    J_j^{diff} = -\frac{D_j}{\ell} \left[\Delta C_j + \frac{F}{RT} \bar{C}_j z_j \Delta \phi^d\right],
+    J_j^{diff} = -\frac{D_j}{\ell} \left[\Delta C_j + \frac{F}{RT} \bar{C}_j z_j \Delta \phi^d\right], \tag{4}
 \end{equation}
 $$
 
 $$
 \begin{equation}
-    \bar{C}_j = \frac{1}{2}(C_j^0 + C_j^\ell).
+    \bar{C}_j = \frac{1}{2}(C_j^0 + C_j^\ell). \tag{5}
 \end{equation}
 $$
 
@@ -301,8 +301,157 @@ And the following constraint is added:
 
 $$
 \begin{equation}
-    F \sum_j J_j^{diff} z_j = 0.
+    F \sum_j J_j^{diff} z_j = 0. \tag{6}
 \end{equation}
 $$
 
+# Derivation of New Model Equations
 
+## Electroneutrality Fix
+
+The electroneutrality issue of the original NMSU model stems from the fact that the authors do not enforce that the part of the flux driven by concentration gradients should be zero. Related to this issue, the authors also drop the term accounting for the electric field from the Nernst-Planck equation without giving a reason. This is incorrect because the concentration and the E-field should be coupled. To illustrate how they are related, consider NaCl diffusing through a membrane. Because Na+ and Cl- have different diffusivities, they will move through the membrane at different rates, which would lead to electroneutrality being broken. However, this is avoided as the difference in concentration across the membrane leads to the creation of an electric field which slows the faster diffusing ion, while speeding up the slower diffusing one, and thus ensuring electroneutrality is not broken [1].
+
+### Derivation
+
+In this section, I start from the Nernst-Planck equation (minus convection), and derive the correct equation that satifies electroneutrality. The derivation is made under the following assumptions:
+
+1. The system operates at steady-state
+2. The electric field is constant across the membrane
+3. The concentration profile across the membrane for each species is linear.
+
+*Note: the assumptions were made to simplify the derivation. I don't know how good they are (besides steady-state), but I plan to look into this further.*
+
+Starting from the Nernst-Planck equation (ignoring convection):
+
+$$
+\begin{equation}
+    J_j = -D_j \frac{dC_j}{d \xi} - C_j z_j F \frac{D_j}{RT} \frac{d \phi}{d \xi}. \tag{7}
+\end{equation}
+$$
+
+Since steady-state is assumed, flux across the membrane (of length $l$) is constant,
+
+$$
+\begin{equation}
+    J_j \cdot l = -D_j \Delta C_j - z_j D_j \frac{F}{RT} \int_0^l C_j(\xi) (\frac{d \phi}{d \xi}) d \xi \tag{8}
+\end{equation}
+$$
+
+Since we assumed the electric field ($E = -\frac{d \phi}{d\xi}$) is constant across the membrane, $\frac{d\phi}{d\xi} = \frac{\Delta \phi}{l}$. Thus,
+
+$$
+\begin{equation}
+    J_j \cdot l = -D_j \Delta C_j - z_j D_j \frac{F \Delta \phi}{RTl} \int_0^l C_j(\xi) d\xi. \tag{9}
+\end{equation}
+$$
+
+By assuming a linear concentration profile across the membrane ($C_j(\xi) = C_j^0 + \frac{C_j^l - C_j^0}{l} \xi$):
+
+$$
+\begin{equation}
+    \int_0^l C_j(\xi) d\xi = l \cdot \bar{C_j}, \quad \bar{C_j} = \frac{1}{2}(C_j^0 + C_j^l). \tag{10}
+\end{equation}
+$$
+
+Thus,
+
+$$
+\begin{equation}
+    J_j = - \frac{D_j}{l} [\Delta C_j + \frac{F}{RT} z_j \bar{C_j} \Delta \phi]. \tag{11}
+\end{equation}
+$$
+
+Next, we will solve for $\Delta \phi$:
+
+$$
+\begin{equation}
+    i = F \sum_j J_j z_j = -\frac{F}{l} [\sum_j D_j z_j \Delta C_j + \frac{F \Delta \phi}{RT} \sum_j D_j z_j \bar{C_j}]. \tag{12}
+\end{equation}
+$$
+
+Let $S_1 = \sum D_j z_j \Delta C_j$, and $S_2 = \sum D_j z_j^2 \bar{C_j}$. Then,
+
+$$
+\begin{equation}
+    i = -\frac{F}{l} S_1 - \frac{F^2}{RTl} \Delta \phi S_2. \tag{13}
+\end{equation}
+$$
+
+Finally, from re-arranging:
+
+$$
+\begin{equation}
+    \Delta \phi = \frac{-il}{\kappa_m} - \frac{RT}{F} \frac{S_1}{S_2}. \tag{14}
+\end{equation}
+$$
+
+Where $\kappa_m$ is the membrane conductivity defined as $\kappa_m = \frac{F^2}{RT} S_2$ [2]. Let $\Delta \phi^{ohmic} = -\frac{il}{\kappa_m}$ and $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}.$ Then,
+
+$$
+\begin{equation}
+    \Delta \phi = \Delta \phi^{ohmic} + \Delta  \phi^d. \tag{15}
+\end{equation}
+$$
+
+Where $\Delta \phi^{ohmic}$ represents the difference due to the current density and the conductivity of the membrane (mirrors Ohm's Law), and $\Delta \phi^d$ represents the potential due to diffusion potential [1].
+
+By subbing Eqn. (15) into Eqn. (11) and simplifying:
+
+$$
+\begin{equation}
+    J_j = J_j^{mig} + J_j^{diff} \tag{16}
+\end{equation}
+$$
+
+Where $J_j^{mig}$ is the flux driven my electromigration, and $J_j^{diff}$ is the flux driven by concentration differences:
+
+$$
+\begin{equation}
+    J_j^{mig} = \frac{t_j i}{z_j F}, \tag{17}
+\end{equation}
+$$
+
+where $t_j$ is the transport number ($t_j = \frac{z_j^2 D_j \bar{C_j}}{\sum z_j^2 D_j \bar{C_j}}$) [2],
+
+$$
+\begin{equation}
+    J_j^{diff} = \frac{-D_j}{l} [\Delta C_j + \frac{F}{RT} \bar{C_j} z_j \Delta \phi^d]. \tag{18}
+\end{equation}
+$$
+
+To enforce electroneutrality, the following equation was also added to the model:
+
+$$
+\begin{equation}
+    F \sum_j J_j^{diff} z_j = 0. \tag{19}
+\end{equation}
+$$
+
+This is equivalent to defining $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}$ as a constraint within the model, but may be computationally less tractable since it avoids potential divide by zero errors. It can be shown the two are equivalent by first subbing in Eqn. (18) and Eqn. (19):
+
+$$
+\begin{equation}
+    -\frac{F}{l} \sum_j D_j z_j [\Delta C_j + \frac{F}{RT} \bar{C_j} z_j \Delta \phi^d]. \tag{20}
+\end{equation}
+$$
+
+Subbing in $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}$:
+
+$$
+\begin{equation}
+    -\frac{F}{l} \sum D_j z_j \Delta C_j - \frac{F^2 D_j \bar{C_j} z_j^2}{l R T} (-\frac{RT}{F} \frac{S_1}{S_2}). \tag{21}
+\end{equation}
+$$
+
+Simplifying:
+
+$$
+\begin{equation}
+    -\frac{F}{l} S_1 + \frac{F S_2}{l} \frac{S_1}{S_2} = -\frac{F}{l}S_1 + \frac{F}{l}S_1 = 0. \tag{22}
+\end{equation}
+$$
+
+## References
+
+1. J. Newman, N. P. Balsara, Ch. 11 Infinitely Dilute Solutions, in: *Electrochemical Systems*, 4th ed., John Wiley & Sons, Inc., 2021, pp. 229–247. [Wiley](https://www.wiley.com/en-us/electrochemical-systems-4th-edition-p-9781119514602)
+2. A. Lugo, T. L. Oddonetto, M. F. Ahmed, P. S. Senanayake, Z. Stoll, N. Moe, J. Barber, H. Wang, P. Xu, Bipolar membrane electrodialysis for acid and base production in high salinity desalination brine – dynamic modeling and system design evaluation, *J. Membr. Sci.* 742 (2026) 125113. [doi:10.1016/j.memsci.2025.125113](https://doi.org/10.1016/j.memsci.2025.125113)
