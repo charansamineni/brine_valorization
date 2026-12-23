@@ -3004,8 +3004,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
         """Electroneutrality fix F2b. Diffusion flux of solute ``j`` through
         monopolar membrane ``mem``, diluate -> other side (mol m-2 s-1).
 
-        Linearized Nernst-Planck with arithmetic-mean concentrations (as in
-        Wilhelm et al. 2001, J. Membr. Sci. 182, 13, Eqs. 15-16):
+        Simplified Nernst-Planck:
 
             J_j = -(D_j / l) * [ (c_out - c_dil)
                                  + z_j * (c_out + c_dil) / 2 * F / (R T) * dphi ]

@@ -191,8 +191,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +        """Electroneutrality fix F2b. Diffusion flux of solute ``j`` through
 +        monopolar membrane ``mem``, diluate -> other side (mol m-2 s-1).
 +
-+        Linearized Nernst-Planck with arithmetic-mean concentrations (as in
-+        Wilhelm et al. 2001, J. Membr. Sci. 182, 13, Eqs. 15-16):
++        Simplified Nernst-Planck:
 +
 +            J_j = -(D_j / l) * [ (c_out - c_dil)
 +                                 + z_j * (c_out + c_dil) / 2 * F / (R T) * dphi ]
@@ -263,3 +262,49 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +            )
 +            iscale.constraint_scaling_transform(c, sf)
 ```
+
+This fix replaces the original Nernst-Planck simplified equation for calculating flux, with a new, corrected equation (see derivation in Section X). In the original equation:
+
+Equation,
+
+$$
+\begin{equation}
+    J_j = J_j^{mig} + J_j^{diff}
+\end{equation}
+$$
+
+$$
+\begin{equation}
+    J_j^{mig} = \frac{t_j i}{z_j F},
+\end{equation}
+$$
+
+$$
+\begin{equation}
+    J_j^{diff} = fill in LHS
+\end{equation}
+$$
+
+the authors incorrectly dropped the E-field term. They also do not enforce that the concentration-driven flux should carry no current. In the new model, Equation (3) is replaced with:
+
+$$
+\begin{equation}
+    J_j^{diff} = \frac{-D_j}{l} [\Delta C_j + \frac{F}{RT} \bar{C_j} z_j \Delta \phi^d],
+\end{equation}
+$$
+
+$$
+\begin{equation}
+    \bar{C_j} = \frac{1}{2}(C_j^0 + C_j^l).
+\end{equation}
+$$
+
+And the following constraint is added:
+
+$$
+\begin{equation}
+    F \sum_j J_j^{diff} z_j = 0.
+\end{equation}
+$$
+
+
