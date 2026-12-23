@@ -2,7 +2,7 @@
 
 ## Fix F1a
 
-[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3075–L3087](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3075-L3087)
+[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3074–L3086](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3074-L3086)
 
 ```diff
 -        for t, x, p, j in self.eq_elec_migration_bpem_flux:
@@ -28,7 +28,7 @@
 
 ### What the deleted code did
 
-The loop is in [`disable_zero_transport_constraints()`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3034), which runs at the start of initialization. That routine finds fluxes that are physically zero and removes them from the problem, so the solver does not carry equations that reduce to 0 = 0.
+The loop is in [`disable_zero_transport_constraints()`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3033), which runs at the start of initialization. That routine finds fluxes that are physically zero and removes them from the problem, so the solver does not carry equations that reduce to 0 = 0.
 
 | Name | What it represents |
 |---|---|
@@ -184,7 +184,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +            )
 ```
 
-[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3003–L3032](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3003-L3032)
+[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3003–L3031](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3003-L3031)
 
 ```diff
 +    def _diffusion_flux(self, mem, t, x, j, c_out, c_dil):
@@ -218,7 +218,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +        )
 ```
 
-[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3064–L3073](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3064-L3073)
+[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3063–L3072](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3063-L3072)
 
 ```diff
 +        # Electroneutrality fix F2b: with no ion diffusing through a membrane,
@@ -233,7 +233,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +                self.potential_diffusion_x[mem, t, x].fix(0)
 ```
 
-[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3990–L3997](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3990-L3997)
+[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3989–L3996](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3989-L3996)
 
 ```diff
 +        if iscale.get_scaling_factor(self.potential_diffusion_x) is None:
@@ -246,7 +246,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +                iscale.set_scaling_factor(self.potential_diffusion_x[ind], sf)
 ```
 
-[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L4260–L4271](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L4260-L4271)
+[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L4259–L4270](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L4259-L4270)
 
 ```diff
 +        for (mem, t, x), c in self.eq_zero_diffusion_current.items():
@@ -275,13 +275,13 @@ $$
 
 $$
 \begin{equation}
-    J_j^{mig} = \frac{t_j i}{z_j F},
+    J_j^{mig} = \frac{t_j \eta i}{z_j F},
 \end{equation}
 $$
 
 $$
 \begin{equation}
-    J_j^{diff} = fill in LHS
+    J_j^{diff} = -\frac{D_j}{\ell} \Delta C_j,
 \end{equation}
 $$
 
@@ -289,13 +289,13 @@ the authors incorrectly dropped the E-field term. They also do not enforce that 
 
 $$
 \begin{equation}
-    J_j^{diff} = \frac{-D_j}{l} [\Delta C_j + \frac{F}{RT} \bar{C_j} z_j \Delta \phi^d],
+    J_j^{diff} = -\frac{D_j}{\ell} \left[\Delta C_j + \frac{F}{RT} \bar{C}_j z_j \Delta \phi^d\right],
 \end{equation}
 $$
 
 $$
 \begin{equation}
-    \bar{C_j} = \frac{1}{2}(C_j^0 + C_j^l).
+    \bar{C}_j = \frac{1}{2}(C_j^0 + C_j^\ell).
 \end{equation}
 $$
 
