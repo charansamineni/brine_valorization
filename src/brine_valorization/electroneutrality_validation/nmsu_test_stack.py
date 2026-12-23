@@ -20,7 +20,7 @@ The net charge flux into channel k is
 
 where N_kj is the net molar flux of ion j into the channel. An electroneutral
 formulation has q_k = 0 in every channel. See
-``documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md``.
+``documentation/bmed_electroneutrality_fix.md``.
 
 Mechanisms:
   water splitting   H+ into acid, OH- into base (BPM)

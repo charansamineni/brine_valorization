@@ -475,10 +475,13 @@ $$
 
 1. J. Newman, N. P. Balsara, Ch. 11 Infinitely Dilute Solutions, in: *Electrochemical Systems*, 4th ed., John Wiley & Sons, Inc., 2021, pp. 229–247. [Wiley](https://www.wiley.com/en-us/electrochemical-systems-4th-edition-p-9781119514602)
 2. A. Lugo, T. L. Oddonetto, M. F. Ahmed, P. S. Senanayake, Z. Stoll, N. Moe, J. Barber, H. Wang, P. Xu, Bipolar membrane electrodialysis for acid and base production in high salinity desalination brine – dynamic modeling and system design evaluation, *J. Membr. Sci.* 742 (2026) 125113. [doi:10.1016/j.memsci.2025.125113](https://doi.org/10.1016/j.memsci.2025.125113)
+3. F. G. Wilhelm, I. Pünt, N. F. A. van der Vegt, M. Wessling, H. Strathmann, Optimisation strategies for the preparation of bipolar membranes with reduced salt ion leakage in acid–base electrodialysis, *J. Membr. Sci.* 182 (2001) 13–28. [doi:10.1016/S0376-7388(00)00519-6](https://doi.org/10.1016/S0376-7388(00)00519-6)
+4. A. Culcasi, L. Gurreri, A. Cipollina, A. Tamburini, G. Micale, A comprehensive multi-scale model for bipolar membrane electrodialysis (BMED), *Chem. Eng. J.* 437 (2022) 135317. [doi:10.1016/j.cej.2022.135317](https://doi.org/10.1016/j.cej.2022.135317)
+5. H. Strathmann, J. J. Krol, H.-J. Rapp, G. Eigenberger, Limiting current density and water dissociation in bipolar membranes, *J. Membr. Sci.* 125 (1997) 123–142. [doi:10.1016/S0376-7388(96)00185-8](https://doi.org/10.1016/S0376-7388(96)00185-8)
 
 # Other issues flagged by Claude (not implemented)
 
-These issues were found in [`Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) but are not fixed in the electroneutrality-fix model, which carries only Fix 1 and Fix 2. Line numbers refer to the original model. Full details, and the citations given here by author and year, are in [`biploar_and_Electrodialysis_1D_nmsu_model_findings.md`](biploar_and_Electrodialysis_1D_nmsu_model_findings.md) (Sections 2, 4 and 5).
+These issues were found in [`Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) but are not fixed in the electroneutrality-fix model, which carries only Fix 1 and Fix 2. Line numbers refer to the original model. Works cited here by author and year are listed in [References](#references).
 
 ## Code bugs
 

@@ -4,8 +4,8 @@ the bpmed.py stack design used by simple_bmed.py, at constant current
 (electroneutrality_validation/nmsu_test_stack.py).
 
 The model must carry no net charge into any channel. The tests check the two
-fixes for the causes of the former imbalance (bugs A and B of
-documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md):
+fixes for the causes of the former imbalance (documentation/
+bmed_electroneutrality_fix.md):
 Fix 1, the BPM Na+/Cl- leak is no longer switched off at initialization; and
 Fix 2, IEM diffusion carries no net current (diffusion potential).
 
