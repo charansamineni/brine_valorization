@@ -1047,7 +1047,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
             units=pyunits.mole * pyunits.meter**-2 * pyunits.second**-1,
             doc="Molar flux_in of a component across the membrane driven by non-electrical forces across the monopolar AEM membrane",
         )
-        # Electroneutrality fix F2b: diffusion potential across each monopolar
+        # Electroneutrality fix 2: diffusion potential across each monopolar
         # membrane, set by eq_zero_diffusion_current.
         self.potential_diffusion_x = Var(
             ["cem", "aem"],
@@ -1926,7 +1926,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                     )
 
             else:
-                # Electroneutrality fix F2b: Fick term plus diffusion potential
+                # Electroneutrality fix 2: Fick term plus diffusion potential
                 if self.config.has_Nernst_diffusion_layer:
                     c_out = self.conc_mem_surf_mol_x["cem", "cathode_left", t, x, j]
                     c_dil = self.conc_mem_surf_mol_x["cem", "anode_right", t, x, j]
@@ -1980,7 +1980,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                     )
 
             else:
-                # Electroneutrality fix F2b: Fick term plus diffusion potential
+                # Electroneutrality fix 2: Fick term plus diffusion potential
                 if self.config.has_Nernst_diffusion_layer:
                     c_out = self.conc_mem_surf_mol_x["aem", "anode_right", t, x, j]
                     c_dil = self.conc_mem_surf_mol_x["aem", "cathode_left", t, x, j]
@@ -1991,7 +1991,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                     "aem", t, x, j, c_out, c_dil
                 )
 
-        # Electroneutrality fix F2b: the closure that sets the diffusion potential
+        # Electroneutrality fix 2: the closure that sets the diffusion potential
         @self.Constraint(
             ["cem", "aem"],
             self.flowsheet().time,
@@ -3001,7 +3001,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
             )
 
     def _diffusion_flux(self, mem, t, x, j, c_out, c_dil):
-        """Electroneutrality fix F2b. Diffusion flux of solute ``j`` through
+        """Electroneutrality fix 2. Diffusion flux of solute ``j`` through
         monopolar membrane ``mem``, diluate -> other side (mol m-2 s-1).
 
         Simplified Nernst-Planck:
@@ -3060,7 +3060,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 self.eq_nonelec_mono_cem_flux[t, x, p, j].deactivate()
                 self.nonelec_mono_cem_flux[t, x, p, j].fix(0)
 
-        # Electroneutrality fix F2b: with no ion diffusing through a membrane,
+        # Electroneutrality fix 2: with no ion diffusing through a membrane,
         # eq_zero_diffusion_current is 0 = 0 and the diffusion potential is
         # undetermined, so fix it.
         for mem, t, x in self.eq_zero_diffusion_current:
@@ -3071,7 +3071,7 @@ class Bipolar_and_Electrodialysis1DData(InitializationMixin, UnitModelBlockData)
                 self.eq_zero_diffusion_current[mem, t, x].deactivate()
                 self.potential_diffusion_x[mem, t, x].fix(0)
 
-        # Electroneutrality fix F1a: the BPM salt flux was switched off whenever
+        # Electroneutrality fix 1: the BPM salt flux was switched off whenever
         # the BPM diffusivity was 0 (always, in bpmed.py), although
         # eq_current_relationship still gives it current_dens_lim_bpem. With a
         # catalyst that flux uses neither the BPM diffusivity nor the BPM

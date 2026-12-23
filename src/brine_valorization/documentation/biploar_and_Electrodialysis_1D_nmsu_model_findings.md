@@ -1,6 +1,6 @@
 # Findings: `Biploar_and_Electrodialysis_1D_nmsu.py` (bugs, electroneutrality, physics)
 
-**Status (2026-12-19): only fixes F1a and F2b are implemented, in a separate model file; see [Changes made](#0-changes-made). Sections 1–8 are the original review and describe the model *before* the changes.** This note reviews the NMSU bipolar-membrane electrodialysis unit model, [`unit_models/Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) (class `Bipolar_and_Electrodialysis1D`, 4,306 lines). It covers:
+**Status (2026-12-19): only fixes 1 and 2 are implemented, in a separate model file; see [Changes made](#0-changes-made). Sections 1–8 are the original review and describe the model *before* the changes.** This note reviews the NMSU bipolar-membrane electrodialysis unit model, [`unit_models/Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) (class `Bipolar_and_Electrodialysis1D`, 4,306 lines). It covers:
 
 1. a benchmark flowsheet that shows the electroneutrality problem (Section 1);
 2. the bugs flagged in earlier documents, each checked against the code (Section 2);
@@ -25,12 +25,12 @@ Line numbers refer to the file as of this date (commit `0633d95`); constraint na
 
 ## 0. Changes made
 
-[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py) is a copy of [`Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) with **only the two fixes that remove the electroneutrality error**, F1a and F2b, so that its diff against the original shows exactly what caused the error. Each edit is marked in the code with a comment starting `Electroneutrality fix F1a` or `Electroneutrality fix F2b`. The original file and `bpmed.py` are unchanged. Line numbers in Sections 1–8 refer to the original file.
+[`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py`](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py) is a copy of [`Biploar_and_Electrodialysis_1D_nmsu.py`](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py) with **only the two fixes that remove the electroneutrality error**, Fix 1 and Fix 2, so that its diff against the original shows exactly what caused the error. Each edit is marked in the code with a comment starting `Electroneutrality fix 1` or `Electroneutrality fix 2`. The original file and `bpmed.py` are unchanged. Line numbers in Sections 1–8 refer to the original file.
 
 | Fix | Bug | What changed |
 |---|---|---|
-| F1a | A | `disable_zero_transport_constraints` no longer zeroes the BPM Na⁺/Cl⁻ flux on a zero BPM diffusivity. With a catalyst the BPM migration loop is skipped (that flux uses neither $D$ nor $t$); without one it tests `ion_trans_number_membrane["bpem", j] == 0` |
-| F2b | B | New variable `potential_diffusion_x[mem, t, x]` (mem = `cem`, `aem`; volts, non-diluate side minus diluate side) and constraint `eq_zero_diffusion_current`: $\sum_j z_j J^{diff}_{m,j} = 0$. Ion diffusion is now $J^{diff}_{m,j} = -(D_{m,j}/\ell_m)\,[\Delta c_j + z_jar c_j (F/RT)\Delta\phi^d_m]$, in the new helper `_diffusion_flux`, used by both the bulk and the Nernst-diffusion-layer branches of `eq_nonelec_mono_cem_flux` / `eq_nonelec_mono_aem_flux`. Water osmosis is unchanged. When every ion diffusivity of a membrane is 0, the constraint is deactivated and $\Delta\phi^d_m$ fixed at 0. Scaling: $F/(R\cdot 298.15)$ for the potential; the smallest scaling factor of that membrane's ion diffusion fluxes for the constraint |
+| Fix 1 | A | `disable_zero_transport_constraints` no longer zeroes the BPM Na⁺/Cl⁻ flux on a zero BPM diffusivity. With a catalyst the BPM migration loop is skipped (that flux uses neither $D$ nor $t$); without one it tests `ion_trans_number_membrane["bpem", j] == 0` |
+| Fix 2 | B | New variable `potential_diffusion_x[mem, t, x]` (mem = `cem`, `aem`; volts, non-diluate side minus diluate side) and constraint `eq_zero_diffusion_current`: $\sum_j z_j J^{diff}_{m,j} = 0$. Ion diffusion is now $J^{diff}_{m,j} = -(D_{m,j}/\ell_m)\,[\Delta c_j + z_jar c_j (F/RT)\Delta\phi^d_m]$, in the new helper `_diffusion_flux`, used by both the bulk and the Nernst-diffusion-layer branches of `eq_nonelec_mono_cem_flux` / `eq_nonelec_mono_aem_flux`. Water osmosis is unchanged. When every ion diffusivity of a membrane is 0, the constraint is deactivated and $\Delta\phi^d_m$ fixed at 0. Scaling: $F/(R\cdot 298.15)$ for the potential; the smallest scaling factor of that membrane's ion diffusion fluxes for the constraint |
 
 The scaling routine gets factors for the new variable and constraint.
 
@@ -45,14 +45,14 @@ The other bugs and fixes in Sections 2 and 5 (bugs C–N; fixes F3–F7) are **n
 | Model | Diluate | Acid | Base | Current (A/m²) | HCl / NaOH purity |
 |---|---|---|---|---|---|
 | Original | +32 | −113 | +49 | 196 | 65.2 % / 50.3 % |
-| F2b only | ~0 | −0.21 | +0.22 | 189.3 | 55.60 % / 46.15 % |
-| F1a + F2b (this model) | ~1e−12 | ~1e−13 | ~1e−14 | 189.3 | 55.58 % / 46.13 % |
+| Fix 2 only | ~0 | −0.21 | +0.22 | 189.3 | 55.60 % / 46.15 % |
+| Fix 1 + Fix 2 (this model) | ~1e−12 | ~1e−13 | ~1e−14 | 189.3 | 55.58 % / 46.13 % |
 
-Here F2b removes almost all of the error. F1a removes the rest: the acid and base carry little salt in this once-through stack, so the salt-leak current $i^{bpm}_{lim}$ that the original model dropped is small. In the `bpmed.py` feed-and-bleed flowsheet (Section 1) salt builds up in the recycled acid and base, and at 150 V bug A is the larger error (Section 3.2).
+Here Fix 2 removes almost all of the error. Fix 1 removes the rest: the acid and base carry little salt in this once-through stack, so the salt-leak current $i^{bpm}_{lim}$ that the original model dropped is small. In the `bpmed.py` feed-and-bleed flowsheet (Section 1) salt builds up in the recycled acid and base, and at 150 V bug A is the larger error (Section 3.2).
 
 ### 0.3 Tests
 
-`electroneutrality_validation/test_nmsu_electroneutrality.py` asserts, on the `bpmed.py` stack design used by `simple_bmed.py` (50 triplets, 1 m × 1 m, 0.38 mm channels, 190 A/m², 360 g/L brine) at two inlet states: zero charge flux into every channel at every node; neutral outlets; for F1a, the BPM salt leak active and equal to $i^{bpm}_{lim}$; for F2b, ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (13 tests).
+`electroneutrality_validation/test_nmsu_electroneutrality.py` asserts, on the `bpmed.py` stack design used by `simple_bmed.py` (50 triplets, 1 m × 1 m, 0.38 mm channels, 190 A/m², 360 g/L brine) at two inlet states: zero charge flux into every channel at every node; neutral outlets; for Fix 1, the BPM salt leak active and equal to $i^{bpm}_{lim}$; for Fix 2, ion diffusion non-zero but carrying no net current, with a non-zero diffusion potential. On this branch `test_bpmed.py` and `test_nmsu_electroneutrality.py` pass (13 tests).
 
 ---
 
@@ -222,11 +222,11 @@ These do not break charge balance (except P1, which is bug B), but they make the
 
 ## 5. Proposed fixes
 
-These were the proposals. **Only F1a and F2b are implemented (Section 0).** Each lists the edits it needs, so you can pick. The **recommended minimal set for electroneutrality** is **F1 + F2b + F3 + F4 + F5**, plus the diagnostic **F6**. That set makes $q_k = 0$ hold identically, for any parameter values, with about 40 changed lines in the model file and none in `bpmed.py`.
+These were the proposals. **Only option F1a (as Fix 1) and option F2b (as Fix 2) are implemented (Section 0).** Each lists the edits it needs, so you can pick. The **recommended minimal set for electroneutrality** is **F1 + F2b + F3 + F4 + F5**, plus the diagnostic **F6**. That set makes $q_k = 0$ hold identically, for any parameter values, with about 40 changed lines in the model file and none in `bpmed.py`.
 
 ### F1. Bug A: stop zeroing the BPM salt flux (required)
 
-**Option F1a (smallest; recommended).** In the BPM loop of `disable_zero_transport_constraints` ([L3014–3019](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L3014-L3019)):
+**Option F1a (smallest; recommended; implemented as Fix 1).** In the BPM loop of `disable_zero_transport_constraints` ([L3014–3019](../unit_models/Biploar_and_Electrodialysis_1D_nmsu.py#L3014-L3019)):
 
 - skip the loop entirely when `has_catalyst=True` (that branch uses neither $D$ nor $t$);
 - otherwise test `ion_trans_number_membrane["bpem", j] == 0` instead of the diffusivity.
@@ -256,7 +256,7 @@ with, for example, the Nernst–Hartley salt diffusivity $D^{salt}_m = 2D_{m,+}D
 - Pros: tiny; matches the salt-proxy approach already used for the BPM.
 - Cons: NaCl-only (the model already hard-codes Na⁺/Cl⁻ elsewhere); cannot represent H⁺ or OH⁻ diffusion, so it does not help P2.
 
-**Option F2b: add a diffusion potential (recommended).** Keep one Fick term per ion, and add one potential $\Delta\phi^d_m(t,x)$ per IEM that is fixed by requiring the diffusion fluxes to carry zero net current (a linearized Nernst–Planck, or Henderson-type, closure):
+**Option F2b: add a diffusion potential (recommended; implemented as Fix 2).** Keep one Fick term per ion, and add one potential $\Delta\phi^d_m(t,x)$ per IEM that is fixed by requiring the diffusion fluxes to carry zero net current (a linearized Nernst–Planck, or Henderson-type, closure):
 
 $$
 J^{diff}_{m,j} = -\frac{D_{m,j}}{\ell_m}\left[\Delta c_j + z_j\,\bar c_j\,\frac{F}{RT}\,\Delta\phi^d_m\right],\qquad
@@ -438,7 +438,7 @@ Environment: the project's `brine-valorization` conda environment, built from `e
 The run script is not in the repository (no code was added in this review). It does the following, using functions that are already in the repository:
 
 1. `m = flowsheets.bpmed.build_bpmed(NaCl=360, stages=1, add_feed_bleed_for_acid_base=True, add_feed_bleed_for_brine=False, add_mvc=False)`, with `u = m.fs.bpmed.bpmed[0]`.
-2. Optionally, the run-time patch `patch_bpm_check(u)` (the "A fixed" variant; since removed, as fix F1a makes it unnecessary) before any initialization.
+2. Optionally, the run-time patch `patch_bpm_check(u)` (the "A fixed" variant; since removed, as Fix 1 makes it unnecessary) before any initialization.
 3. Either `flowsheets.bpmed.initialize(m)` (optimized point), or the square point: the first part of `initialize` up to `m.fs.costing.initialize()`, then one IPOPT solve.
 4. At each $x$: `electroneutrality_validation.nmsu_test_stack.nmsu_breakdown(u, x)` (by mechanism) and `nmsu_net(u, x)` (from the solved mass-transfer terms), and $\sum_j z_j c_j$ from `conc_mol_phase_comp` of each channel.
 

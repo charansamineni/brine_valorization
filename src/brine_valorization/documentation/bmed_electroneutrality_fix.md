@@ -1,6 +1,6 @@
 # Code changes explained
 
-## Fix F1a
+## Fix 1
 
 [`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3074–L3086](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3074-L3086)
 
@@ -11,7 +11,7 @@
 -            ) == 0:
 -                self.eq_elec_migration_bpem_flux[t, x, p, j].deactivate()
 -                self.elec_migration_bpem_flux[t, x, p, j].fix(0)
-+        # Electroneutrality fix F1a: the BPM salt flux was switched off whenever
++        # Electroneutrality fix 1: the BPM salt flux was switched off whenever
 +        # the BPM diffusivity was 0 (always, in bpmed.py), although
 +        # eq_current_relationship still gives it current_dens_lim_bpem. With a
 +        # catalyst that flux uses neither the BPM diffusivity nor the BPM
@@ -72,12 +72,12 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 - **With a catalyst**, the salt flux is never switched off. Its equation stays active, so Na⁺ (base → acid) and Cl⁻ (acid → base) carry the $i^{bpm}_{lim}$ share of the current, and the charge entering each channel through the BPM matches the current.
 - **Without a catalyst**, the flux equation is $t_{bpem,j}\,\eta\,\min(i, i^{bpm}_{lim})/(z_jF)$, which depends on the BPM transport number `ion_trans_number_membrane`. The check now tests that parameter, so the flux is switched off only when its own equation makes it zero.
 
-## Fix F2b
+## Fix 2
 
 [`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L1050–L1061](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L1050-L1061)
 
 ```diff
-+        # Electroneutrality fix F2b: diffusion potential across each monopolar
++        # Electroneutrality fix 2: diffusion potential across each monopolar
 +        # membrane, set by eq_zero_diffusion_current.
 +        self.potential_diffusion_x = Var(
 +            ["cem", "aem"],
@@ -112,7 +112,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 -                        self.basate.properties[t, x].conc_mol_phase_comp[p, j]
 -                        - self.diluate.properties[t, x].conc_mol_phase_comp[p, j]
 -                    )
-+                # Electroneutrality fix F2b: Fick term plus diffusion potential
++                # Electroneutrality fix 2: Fick term plus diffusion potential
 +                if self.config.has_Nernst_diffusion_layer:
 +                    c_out = self.conc_mem_surf_mol_x["cem", "cathode_left", t, x, j]
 +                    c_dil = self.conc_mem_surf_mol_x["cem", "anode_right", t, x, j]
@@ -145,7 +145,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 -                        self.acidate.properties[t, x].conc_mol_phase_comp[p, j]
 -                        - self.diluate.properties[t, x].conc_mol_phase_comp[p, j]
 -                    )
-+                # Electroneutrality fix F2b: Fick term plus diffusion potential
++                # Electroneutrality fix 2: Fick term plus diffusion potential
 +                if self.config.has_Nernst_diffusion_layer:
 +                    c_out = self.conc_mem_surf_mol_x["aem", "anode_right", t, x, j]
 +                    c_dil = self.conc_mem_surf_mol_x["aem", "cathode_left", t, x, j]
@@ -156,7 +156,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 +                    "aem", t, x, j, c_out, c_dil
 +                )
 +
-+        # Electroneutrality fix F2b: the closure that sets the diffusion potential
++        # Electroneutrality fix 2: the closure that sets the diffusion potential
 +        @self.Constraint(
 ```
 
@@ -188,7 +188,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 
 ```diff
 +    def _diffusion_flux(self, mem, t, x, j, c_out, c_dil):
-+        """Electroneutrality fix F2b. Diffusion flux of solute ``j`` through
++        """Electroneutrality fix 2. Diffusion flux of solute ``j`` through
 +        monopolar membrane ``mem``, diluate -> other side (mol m-2 s-1).
 +
 +        Simplified Nernst-Planck:
@@ -221,7 +221,7 @@ The loop said: for every component that has a BPM migration equation, if its BPM
 [`bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py` L3063–L3072](../unit_models/bipolar_and_Electrodialysis_1D_nmsu_electroneutrality_fix.py#L3063-L3072)
 
 ```diff
-+        # Electroneutrality fix F2b: with no ion diffusing through a membrane,
++        # Electroneutrality fix 2: with no ion diffusing through a membrane,
 +        # eq_zero_diffusion_current is 0 = 0 and the diffusion potential is
 +        # undetermined, so fix it.
 +        for mem, t, x in self.eq_zero_diffusion_current:

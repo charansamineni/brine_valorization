@@ -6,8 +6,8 @@ the bpmed.py stack design used by simple_bmed.py, at constant current
 The model must carry no net charge into any channel. The tests check the two
 fixes for the causes of the former imbalance (bugs A and B of
 documentation/biploar_and_Electrodialysis_1D_nmsu_model_findings.md):
-F1a, the BPM Na+/Cl- leak is no longer switched off at initialization; and
-F2b, IEM diffusion carries no net current (diffusion potential).
+Fix 1, the BPM Na+/Cl- leak is no longer switched off at initialization; and
+Fix 2, IEM diffusion carries no net current (diffusion potential).
 
 Run:  pytest src/brine_valorization/electroneutrality_validation/test_nmsu_electroneutrality.py
 """
@@ -74,7 +74,7 @@ def test_nmsu_outlets_electroneutral(nmsu, state):
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
 def test_nmsu_bpm_carries_current(nmsu, state):
-    """F1a (bug A): the BPM Na+/Cl- leak is active and carries i_lim; water
+    """Fix 1 (bug A): the BPM Na+/Cl- leak is active and carries i_lim; water
     splitting carries the rest of i."""
     u = nmsu[state]
     for (t, x, p, j), v in u.elec_migration_bpem_flux.items():
@@ -93,7 +93,7 @@ def test_nmsu_bpm_carries_current(nmsu, state):
 @pytest.mark.component
 @pytest.mark.parametrize("state", ["mid", "salty"])
 def test_nmsu_diffusion_carries_no_current(nmsu, state):
-    """F2b (bug B): on each IEM, salt diffuses (non-zero ion fluxes) but the
+    """Fix 2 (bug B): on each IEM, salt diffuses (non-zero ion fluxes) but the
     diffusion potential makes the diffusive fluxes carry no net current."""
     u = nmsu[state]
     for x in u.diluate.length_domain:
