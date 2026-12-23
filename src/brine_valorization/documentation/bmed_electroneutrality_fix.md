@@ -1,3 +1,19 @@
+# Contents
+
+- [Code changes explained](#code-changes-explained)
+  - [Fix 1](#fix-1)
+    - [What the deleted code did](#what-the-deleted-code-did)
+    - [What was wrong with it](#what-was-wrong-with-it)
+    - [How the new code fixes it](#how-the-new-code-fixes-it)
+  - [Fix 2](#fix-2)
+- [Derivation of New Model Equations](#derivation-of-new-model-equations)
+  - [Electroneutrality Fix](#electroneutrality-fix)
+    - [Derivation](#derivation)
+  - [References](#references)
+- [Other issues flagged by Claude (not implemented)](#other-issues-flagged-by-claude-not-implemented)
+  - [Code bugs](#code-bugs)
+  - [Physics simplifications](#physics-simplifications)
+
 # Code changes explained
 
 ## Fix 1
