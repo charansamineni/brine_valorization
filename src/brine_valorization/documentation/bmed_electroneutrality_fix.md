@@ -309,17 +309,19 @@ $$
 
 ## Electroneutrality Fix
 
-The electroneutrality issue of the original NMSU model stems from the fact that the authors do not enforce that the part of the flux driven by concentration gradients should be zero. Related to this issue, the authors also drop the term accounting for the electric field from the Nernst-Planck equation without giving a reason. This is incorrect because the concentration and the E-field should be coupled. To illustrate how they are related, consider NaCl diffusing through a membrane. Because Na+ and Cl- have different diffusivities, they will move through the membrane at different rates, which would lead to electroneutrality being broken. However, this is avoided as the difference in concentration across the membrane leads to the creation of an electric field which slows the faster diffusing ion, while speeding up the slower diffusing one, and thus ensuring electroneutrality is not broken [1].
+The electroneutrality issue of the original NMSU model stems from the fact that the authors do not enforce that the part of the flux driven by concentration gradients should carry zero net current. Related to this issue, the authors also drop the term accounting for the electric field from the Nernst-Planck equation without giving a reason. This is incorrect because the concentration and the E-field should be coupled. To illustrate how they are related, consider NaCl diffusing through a membrane. Because Na+ and Cl- have different diffusivities, they will move through the membrane at different rates, which would lead to electroneutrality being broken. However, this is avoided as the difference in concentration across the membrane leads to the creation of an electric field which slows the faster diffusing ion, while speeding up the slower diffusing one, and thus ensuring electroneutrality is not broken [1].
 
 ### Derivation
 
-In this section, I start from the Nernst-Planck equation (minus convection), and derive the correct equation that satifies electroneutrality. The derivation is made under the following assumptions:
+In this section, I start from the Nernst-Planck equation (minus convection), and derive the correct equation that satisfies electroneutrality. The derivation is made under the following assumptions:
 
 1. The system operates at steady-state
 2. The electric field is constant across the membrane
 3. The concentration profile across the membrane for each species is linear.
 
 *Note: the assumptions were made to simplify the derivation. I don't know how good they are (besides steady-state), but I plan to look into this further.*
+
+Here $\xi$ is the position across the membrane, from $\xi = 0$ on the diluate side to $\xi = \ell$ on the other side (the base for the CEM, the acid for the AEM). $\Delta$ denotes the value at $\xi = \ell$ minus the value at $\xi = 0$: $\Delta C_j = C_j^\ell - C_j^0$ and $\Delta \phi = \phi^\ell - \phi^0$.
 
 Starting from the Nernst-Planck equation (ignoring convection):
 
@@ -329,27 +331,27 @@ $$
 \end{equation}
 $$
 
-Since steady-state is assumed, flux across the membrane (of length $l$) is constant,
+Since steady-state is assumed, flux across the membrane (of length $\ell$) is constant,
 
 $$
 \begin{equation}
-    J_j \cdot l = -D_j \Delta C_j - z_j D_j \frac{F}{RT} \int_0^l C_j(\xi) (\frac{d \phi}{d \xi}) d \xi \tag{8}
+    J_j \cdot \ell = -D_j \Delta C_j - z_j D_j \frac{F}{RT} \int_0^\ell C_j(\xi) (\frac{d \phi}{d \xi}) d \xi \tag{8}
 \end{equation}
 $$
 
-Since we assumed the electric field ($E = -\frac{d \phi}{d\xi}$) is constant across the membrane, $\frac{d\phi}{d\xi} = \frac{\Delta \phi}{l}$. Thus,
+Since we assumed the electric field ($E = -\frac{d \phi}{d\xi}$) is constant across the membrane, $\frac{d\phi}{d\xi} = \frac{\Delta \phi}{\ell}$. Thus,
 
 $$
 \begin{equation}
-    J_j \cdot l = -D_j \Delta C_j - z_j D_j \frac{F \Delta \phi}{RTl} \int_0^l C_j(\xi) d\xi. \tag{9}
+    J_j \cdot \ell = -D_j \Delta C_j - z_j D_j \frac{F \Delta \phi}{RT\ell} \int_0^\ell C_j(\xi) d\xi. \tag{9}
 \end{equation}
 $$
 
-By assuming a linear concentration profile across the membrane ($C_j(\xi) = C_j^0 + \frac{C_j^l - C_j^0}{l} \xi$):
+By assuming a linear concentration profile across the membrane ($C_j(\xi) = C_j^0 + \frac{C_j^\ell - C_j^0}{\ell} \xi$):
 
 $$
 \begin{equation}
-    \int_0^l C_j(\xi) d\xi = l \cdot \bar{C_j}, \quad \bar{C_j} = \frac{1}{2}(C_j^0 + C_j^l). \tag{10}
+    \int_0^\ell C_j(\xi) d\xi = \ell \cdot \bar{C}_j, \quad \bar{C}_j = \frac{1}{2}(C_j^0 + C_j^\ell). \tag{10}
 \end{equation}
 $$
 
@@ -357,7 +359,7 @@ Thus,
 
 $$
 \begin{equation}
-    J_j = - \frac{D_j}{l} [\Delta C_j + \frac{F}{RT} z_j \bar{C_j} \Delta \phi]. \tag{11}
+    J_j = - \frac{D_j}{\ell} [\Delta C_j + \frac{F}{RT} z_j \bar{C}_j \Delta \phi]. \tag{11}
 \end{equation}
 $$
 
@@ -365,15 +367,15 @@ Next, we will solve for $\Delta \phi$:
 
 $$
 \begin{equation}
-    i = F \sum_j J_j z_j = -\frac{F}{l} [\sum_j D_j z_j \Delta C_j + \frac{F \Delta \phi}{RT} \sum_j D_j z_j \bar{C_j}]. \tag{12}
+    i = F \sum_j J_j z_j = -\frac{F}{\ell} [\sum_j D_j z_j \Delta C_j + \frac{F \Delta \phi}{RT} \sum_j D_j z_j^2 \bar{C}_j]. \tag{12}
 \end{equation}
 $$
 
-Let $S_1 = \sum D_j z_j \Delta C_j$, and $S_2 = \sum D_j z_j^2 \bar{C_j}$. Then,
+Let $S_1 = \sum D_j z_j \Delta C_j$, and $S_2 = \sum D_j z_j^2 \bar{C}_j$. Then,
 
 $$
 \begin{equation}
-    i = -\frac{F}{l} S_1 - \frac{F^2}{RTl} \Delta \phi S_2. \tag{13}
+    i = -\frac{F}{\ell} S_1 - \frac{F^2}{RT\ell} \Delta \phi S_2. \tag{13}
 \end{equation}
 $$
 
@@ -381,11 +383,11 @@ Finally, from re-arranging:
 
 $$
 \begin{equation}
-    \Delta \phi = \frac{-il}{\kappa_m} - \frac{RT}{F} \frac{S_1}{S_2}. \tag{14}
+    \Delta \phi = \frac{-i\ell}{\kappa_m} - \frac{RT}{F} \frac{S_1}{S_2}. \tag{14}
 \end{equation}
 $$
 
-Where $\kappa_m$ is the membrane conductivity defined as $\kappa_m = \frac{F^2}{RT} S_2$ [2]. Let $\Delta \phi^{ohmic} = -\frac{il}{\kappa_m}$ and $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}.$ Then,
+Where $\kappa_m$ is the membrane conductivity defined as $\kappa_m = \frac{F^2}{RT} S_2$ [2]. Let $\Delta \phi^{ohmic} = -\frac{i\ell}{\kappa_m}$ and $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}.$ Then,
 
 $$
 \begin{equation}
@@ -403,7 +405,7 @@ $$
 \end{equation}
 $$
 
-Where $J_j^{mig}$ is the flux driven my electromigration, and $J_j^{diff}$ is the flux driven by concentration differences:
+Where $J_j^{mig}$ is the flux driven by electromigration, and $J_j^{diff}$ is the flux driven by concentration differences:
 
 $$
 \begin{equation}
@@ -411,13 +413,15 @@ $$
 \end{equation}
 $$
 
-where $t_j$ is the transport number ($t_j = \frac{z_j^2 D_j \bar{C_j}}{\sum z_j^2 D_j \bar{C_j}}$) [2],
+where $t_j$ is the transport number ($t_j = \frac{z_j^2 D_j \bar{C}_j}{\sum z_j^2 D_j \bar{C}_j}$) [2],
 
 $$
 \begin{equation}
-    J_j^{diff} = \frac{-D_j}{l} [\Delta C_j + \frac{F}{RT} \bar{C_j} z_j \Delta \phi^d]. \tag{18}
+    J_j^{diff} = \frac{-D_j}{\ell} [\Delta C_j + \frac{F}{RT} \bar{C}_j z_j \Delta \phi^d]. \tag{18}
 \end{equation}
 $$
+
+In the model, the migration flux is not computed from this expression for $t_j$. It uses fixed transport numbers multiplied by the current efficiency $\eta$ (Eq. (2)). Fix 2 still makes ion diffusion carry no net current, but fixed $t_j$ combined with Eq. (18) is not fully consistent with the Nernst-Planck equation derived here.
 
 To enforce electroneutrality, the following equation was also added to the model:
 
@@ -427,11 +431,11 @@ $$
 \end{equation}
 $$
 
-This is equivalent to defining $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}$ as a constraint within the model, but may be computationally less tractable since it avoids potential divide by zero errors. It can be shown the two are equivalent by first subbing in Eqn. (18) and Eqn. (19):
+This is equivalent to defining $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}$ as a constraint within the model, but may be computationally more tractable since it avoids potential divide by zero errors. It can be shown the two are equivalent by first subbing in Eqn. (18) and Eqn. (19):
 
 $$
 \begin{equation}
-    -\frac{F}{l} \sum_j D_j z_j [\Delta C_j + \frac{F}{RT} \bar{C_j} z_j \Delta \phi^d]. \tag{20}
+    -\frac{F}{\ell} \sum_j D_j z_j [\Delta C_j + \frac{F}{RT} \bar{C}_j z_j \Delta \phi^d] = 0. \tag{20}
 \end{equation}
 $$
 
@@ -439,7 +443,7 @@ Subbing in $\Delta \phi^{d} = - \frac{RT}{F} \frac{S_1}{S_2}$:
 
 $$
 \begin{equation}
-    -\frac{F}{l} \sum D_j z_j \Delta C_j - \frac{F^2 D_j \bar{C_j} z_j^2}{l R T} (-\frac{RT}{F} \frac{S_1}{S_2}). \tag{21}
+    -\frac{F}{\ell} \sum_j D_j z_j \Delta C_j - \frac{F^2}{\ell R T} \sum_j D_j \bar{C}_j z_j^2 (-\frac{RT}{F} \frac{S_1}{S_2}). \tag{21}
 \end{equation}
 $$
 
@@ -447,7 +451,7 @@ Simplifying:
 
 $$
 \begin{equation}
-    -\frac{F}{l} S_1 + \frac{F S_2}{l} \frac{S_1}{S_2} = -\frac{F}{l}S_1 + \frac{F}{l}S_1 = 0. \tag{22}
+    -\frac{F}{\ell} S_1 + \frac{F S_2}{\ell} \frac{S_1}{S_2} = -\frac{F}{\ell}S_1 + \frac{F}{\ell}S_1 = 0. \tag{22}
 \end{equation}
 $$
 
